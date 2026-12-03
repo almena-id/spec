@@ -1,0 +1,8 @@
+---
+// Starlight's <head> followed by Vercel Web Analytics, on every page.
+import Default from '@astrojs/starlight/components/Head.astro';
+import Analytics from '@vercel/analytics/astro';
+---
+
+<Default><slot /></Default>
+<Analytics />

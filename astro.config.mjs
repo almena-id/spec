@@ -62,6 +62,7 @@ function latestRedirects() {
 }
 
 export default defineConfig({
+	site: 'https://spec.almena.network',
 	markdown: { processor: unified({ remarkPlugins: [remarkMdLinks, remarkMermaid] }) },
 	redirects: latestRedirects(),
 	// Mermaid's chunks (up to ~1.5 MB for the optional ELK layout) are only downloaded on pages with diagrams, and only those a diagram needs
@@ -82,6 +83,7 @@ export default defineConfig({
 				LanguageSelect: './src/components/LanguageSelect.astro',
 				ThemeSelect: './src/components/ThemeSelect.astro',
 				Footer: './src/components/Footer.astro',
+				Head: './src/components/Head.astro',
 			},
 			routeMiddleware: './src/route-middleware.ts',
 			customCss: ['./src/styles/almena.css'],

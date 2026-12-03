@@ -1,0 +1,14 @@
+# Template for a catalogue entry. Copy it to <id>.yaml (no leading underscore)
+# in this folder; files starting with "_" are ignored.
+name: Example node
+kind: node                # node | client
+description:
+  en: One sentence describing the implementation.
+  es: Una frase que describe la implementación.
+maintainer: Example organization
+platforms: [Linux]        # for clients, e.g. iOS, Android, macOS, Windows, Linux, Web
+specVersion: "2026-12-beta"    # Almena Network version it implements (YYYY-MM, or YYYY-MM-beta)
+license: Apache-2.0       # SPDX identifier
+repository: https://example.org/repo
+website: https://example.org   # optional
+conformance: self-declared     # self-declared | certified (has an Almena Trust conformance credential)

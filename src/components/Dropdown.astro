@@ -1,0 +1,60 @@
+---
+// A text-and-caret dropdown menu, in the style of spec.matrix.org's
+// "All Versions" menu. Items are links or buttons (with data attributes).
+interface Item {
+	label: string;
+	href?: string;
+	current?: boolean;
+	data?: Record<string, string>;
+}
+interface Props {
+	label: string;
+	/** Shorter label for small screens. */
+	shortLabel?: string;
+	items: Item[];
+	ariaLabel?: string;
+	class?: string;
+}
+const { label, shortLabel, items, ariaLabel, class: className } = Astro.props;
+---
+
+<details class:list={['al-dropdown', className]}>
+	<summary aria-label={ariaLabel}>
+		{shortLabel ? (
+			<span><span class="al-long">{label}</span><span class="al-short">{shortLabel}</span></span>
+		) : (
+			<span>{label}</span>
+		)}
+		<svg class="al-caret" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M0 0h10L5 6z" fill="currentColor"></path></svg>
+	</summary>
+	<ul class="al-menu" role="menu">
+		{items.map(({ label, href, current, data = {} }) => {
+			const attrs = Object.fromEntries(Object.entries(data).map(([k, v]) => [`data-${k}`, v]));
+			return (
+				<li role="none">
+					{href ? (
+						<a role="menuitem" href={href} aria-current={current ? 'true' : undefined} {...attrs}>{label}</a>
+					) : (
+						<button role="menuitem" type="button" aria-current={current ? 'true' : undefined} {...attrs}>{label}</button>
+					)}
+				</li>
+			);
+		})}
+	</ul>
+</details>
+
+<script>
+	// Close open menus on outside click or Escape.
+	document.addEventListener('click', (e) => {
+		document.querySelectorAll<HTMLDetailsElement>('details.al-dropdown[open]').forEach((d) => {
+			if (!d.contains(e.target as Node)) d.open = false;
+		});
+	});
+	document.addEventListener('keydown', (e) => {
+		if (e.key !== 'Escape') return;
+		document.querySelectorAll<HTMLDetailsElement>('details.al-dropdown[open]').forEach((d) => {
+			d.open = false;
+			d.querySelector('summary')?.focus();
+		});
+	});
+</script>

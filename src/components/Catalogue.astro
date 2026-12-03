@@ -1,0 +1,56 @@
+---
+// Lists the implementations in src/content/implementations/ of one kind.
+import { getCollection } from 'astro:content';
+
+interface Props {
+	kind: 'node' | 'client';
+	lang: 'en' | 'es';
+}
+const { kind, lang } = Astro.props;
+const es = lang === 'es';
+const entries = (await getCollection('implementations'))
+	.filter((e) => !e.filePath?.split('/').pop()?.startsWith('_'))
+	.filter((e) => e.data.kind === kind)
+	.sort((a, b) => a.data.name.localeCompare(b.data.name));
+const t = {
+	maintainer: es ? 'Mantiene' : 'Maintainer',
+	platforms: es ? 'Plataformas' : 'Platforms',
+	spec: es ? 'Especificación' : 'Specification',
+	license: es ? 'Licencia' : 'License',
+	repo: es ? 'Repositorio' : 'Repository',
+	web: es ? 'Web' : 'Website',
+	certified: es ? 'Conformidad certificada' : 'Certified conformance',
+	declared: es ? 'Conformidad declarada' : 'Self-declared conformance',
+	empty: kind === 'node'
+		? (es ? 'Todavía no hay ninguna implementación de nodo en el catálogo.' : 'There are no node implementations in the catalogue yet.')
+		: (es ? 'Todavía no hay ninguna implementación de cliente en el catálogo.' : 'There are no client implementations in the catalogue yet.'),
+};
+---
+
+{entries.length === 0 ? (
+	<p class="al-empty">{t.empty}</p>
+) : (
+	<div class="al-catalogue">
+		{entries.map(({ data }) => (
+			<article class="al-impl">
+				<header>
+					<h3>{data.name}</h3>
+					<span class:list={['al-badge', data.conformance]}>
+						{data.conformance === 'certified' ? t.certified : t.declared}
+					</span>
+				</header>
+				<p>{(es && data.description.es) || data.description.en}</p>
+				<dl>
+					<dt>{t.maintainer}</dt><dd>{data.maintainer}</dd>
+					{data.platforms.length > 0 && (<><dt>{t.platforms}</dt><dd>{data.platforms.join(', ')}</dd></>)}
+					<dt>{t.spec}</dt><dd>v{data.specVersion}</dd>
+					<dt>{t.license}</dt><dd>{data.license}</dd>
+				</dl>
+				<p class="al-impl-links">
+					<a href={data.repository}>{t.repo}</a>
+					{data.website && <a href={data.website}>{t.web}</a>}
+				</p>
+			</article>
+		))}
+	</div>
+)}

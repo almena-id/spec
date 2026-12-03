@@ -1,0 +1,22 @@
+---
+// Top menu (in the spirit of matrix.org) shown before the social icons.
+// In the mobile menu it appears in the menu footer.
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+import VersionMenu from './VersionMenu.astro';
+
+const es = Astro.locals.starlightRoute.locale === 'es';
+const p = es ? '/es' : '';
+const items = [
+	{ label: es ? 'Especificación' : 'Specification', href: `${p}/latest/`, match: '/v20' },
+	{ label: es ? 'Ecosistema' : 'Ecosystem', href: `${p}/ecosystem/`, match: '/ecosystem/' },
+];
+const path = Astro.url.pathname;
+---
+
+<nav class="al-topnav" aria-label={es ? 'Menú principal' : 'Main menu'}>
+	{items.map(({ label, href, match }) => (
+		<a href={href} aria-current={path.includes(match) ? 'page' : undefined}>{label}</a>
+	))}
+	<VersionMenu />
+</nav>
+<Default />

@@ -1,0 +1,514 @@
+---
+title: "Protocolos entre participantes"
+sidebar:
+  order: 0
+  label: "Especificación"
+---
+
+Aquí se especifican los **mensajes que intercambian los participantes** (personas y entidades) dentro de sus relaciones, con independencia de cómo se transporten. Los implementa quien actúa como participante: la wallet en nombre de una persona y, en nombre de una entidad, su nodo de entidad ([la red, 6.4](../framework/network.md)).
+
+Contenido de la v2026-12-beta:
+
+- **Primer contacto:** normalmente lo inicia el holder, a partir del directorio público de entidades o de un enlace o QR ([interfaz, 3.1](../interface/index.md)).
+- **Formularios:** la definición pública y versionada con la que una entidad describe qué pide o qué ofrece.
+- **Intercambio:** un solo flujo para emisión y verificación ([visión, 4.1](../framework/vision.md)).
+- **Token de autorización:** emisión, canje entre entidades, caducidad, renovación y revocación ([UC-01](../framework/use-cases.md)).
+- **Registros y recibos:** qué recibe la persona cuando una operación se registra en la red ([la red, sección 7](../framework/network.md)).
+- **Gestión de entidades:** la credencial de gestor, el inicio de sesión en la consola de entidad y las aprobaciones de los gestores ([cliente](../client/index.md)).
+
+Candidatos a adoptar o adaptar: Issue Credential 3.0 y Present Proof 3.0 (DIDComm), con credenciales SD-JWT VC.
+
+Un caso completo con todos los mensajes escritos, y vectores de prueba, está en [Ejemplo: pago con token](example-token.md).
+
+Un documento de `protocols/` MUST NOT depender de `node/` ni de `client/`.
+
+## Primer contacto
+
+Los pasos para encontrar a la entidad, comprobar su identidad y elegir el formulario están en la [interfaz, 3.1](../interface/index.md). Aquí se definen los mensajes.
+
+**Sin saludo previo.** No hay un intercambio previo para crear la conexión: la relación nace con el primer mensaje, que ya es la solicitud del formulario.
+
+1. El primer mensaje MUST llevar el **did:peer:4 completo** de la persona y su **buzón** (para que la entidad pueda responderle), la referencia a la versión del formulario, los campos rellenos, los adjuntos y la firma de la persona.
+2. La relación existe desde que la entidad **responde**, con la credencial o con un rechazo. En ese momento la entidad MUST escribir el registro `relationship.created` ([la red, 7.1.1](../framework/network.md)).
+3. Si la entidad no responde, no hay relación ni registro, y la wallet SHOULD indicárselo a la persona.
+
+**Mientras se tramita.**
+
+1. **Acuse de recibo.** Al recibir una solicitud, la entidad SHOULD responder de forma automática con un mensaje de **recibida**. La wallet muestra la solicitud como **pendiente**.
+2. **Sin plazo impuesto.** Cuánto tarda en resolver es asunto de la entidad (P10). Un formulario MAY indicar un **plazo orientativo**, que la wallet muestra a la persona.
+3. **Cancelación.** La persona MAY cancelar una solicitud pendiente. La wallet envía un mensaje de **cancelación** y la entidad deja de tramitarla.
+4. **Sin acuse.** Si el acuse no llega en **24 horas**, la wallet SHOULD avisar a la persona de que la entidad no ha contestado.
+
+```mermaid title="Primer contacto: la relación nace con la primera solicitud"
+sequenceDiagram
+    %% kinds: W=wallet E=entity
+    actor P as Persona
+    participant W as Wallet
+    participant E as Entidad
+    P->>W: Abre la invitación (enlace almena:// o QR) o el directorio de entidades
+    W->>W: Comprueba la identidad de la entidad (Almena Trust)
+    W->>P: Muestra el formulario, los datos que pide y para qué
+    P->>W: Rellena y aprueba
+    W->>E: request (did:peer:4 completo, buzón, versión del formulario, campos, adjuntos, firma)
+    E-->>W: ack ("recibida")
+    W->>P: Solicitud pendiente
+    opt La persona cancela
+        W->>E: cancel
+    end
+    alt La entidad responde
+        E->>W: issue / result, o problem report request_rejected
+        Note over E: Escribe relationship.created y adjunta el recibo
+    else Sin acuse en 24 h
+        W->>P: Avisa de que la entidad no ha contestado (sin relación ni registro)
+    end
+```
+
+**Una relación por entidad.**
+
+1. Si la persona ya tiene una relación con la entidad, la wallet MUST reutilizarla (mismo did:peer:4 y mismo buzón). No se crea otra ni se escribe un nuevo `relationship.created`.
+2. Las solicitudes siguientes usan esa relación con el mismo flujo: formulario, acuse y respuesta.
+3. **Cierre.** Cualquiera de las dos partes MAY terminar la relación con un mensaje de **cierre**, y la entidad MUST escribir `relationship.ended`. Las credenciales ya emitidas no cambian: solo la revocación las invalida.
+4. Si la persona vuelve después de un cierre, empieza una relación nueva **con el mismo did:peer:4**, porque es siempre el mismo para cada entidad. Por tanto, la entidad puede unir el historial antiguo y el nuevo; se acepta.
+5. **Identificador estable.** El did:peer:4 de una persona con una entidad concreta es **siempre el mismo**: la wallet lo deriva de la semilla y del did:keri de la entidad ([criptografía, 5](../cryptography/index.md)). Entidades distintas reciben siempre identificadores distintos, así que F2 se sigue cumpliendo entre entidades.
+
+```mermaid title="Ciclo de vida de una relación persona–entidad"
+stateDiagram-v2
+    direction TB
+    [*] --> Solicitada: primera solicitud
+    Solicitada --> [*]: sin respuesta o cancelada (no hay relación)
+    Solicitada --> Activa: la entidad responde (credencial o rechazo) / relationship.created
+    Activa --> Activa: las nuevas solicitudes reutilizan la relación
+    Activa --> Cerrada: close / relationship.ended
+    Cerrada --> Activa: la persona vuelve (mismo did:peer:4) / relationship.created
+```
+
+**Invitación de la entidad.**
+
+1. La invitación es un **enlace** `almena://` (o un QR que lo contiene) con el did:keri de la entidad y, si quiere, el formulario concreto que ofrece. Es la invitación fuera de banda (OOBI) de la [interfaz, 3.1](../interface/index.md).
+2. **La persona siempre envía el primer mensaje.** La wallet sigue el flujo normal: comprueba la entidad, muestra el formulario y la persona decide si lo envía.
+3. Una entidad **no puede escribir** a una persona con la que no tiene relación, porque no conoce ningún buzón suyo. Así la persona controla quién entra en su wallet. La única excepción es el QR que la propia persona muestra en un mostrador (sección siguiente), que es su consentimiento expreso.
+
+## Intercambio
+
+**Un solo flujo para emisión y verificación.** En los dos casos el holder (persona o entidad) demuestra algo a una entidad. La diferencia está solo en la **consecuencia**:
+
+- **Emisión:** la entidad afirma algo nuevo de lo que es fuente (apoyándose en los datos del formulario, en documentos o en la presentación de otra credencial) y responde con **una credencial** o con un rechazo.
+- **Verificación:** la entidad no afirma nada nuevo: solo comprueba credenciales de otros (auténticas, vinculadas al titular y no revocadas) y responde con **un resultado** (aceptada o rechazada). No se genera ninguna credencial; la verificación genera su registro (`presentation.verified`).
+
+El flujo es el mismo: formulario → solicitud firmada → acuse → respuesta. Solo cambia el tipo de respuesta.
+
+**Cómo empieza y código de un solo uso.** Para que una presentación no se pueda copiar y reutilizar, la entidad MUST aportar un **código de un solo uso** (`nonce`), que la presentación incluye en su Key Binding JWT junto con la audiencia (la entidad). Hay dos maneras de empezar:
+
+1. **La pide la entidad** dentro de una relación que ya existe: envía qué necesita (DCQL), para qué lo necesita y el código.
+2. **La inicia el holder** desde un formulario. Si el formulario no pide credenciales, el `request` del holder ya va completo. Si las pide, el holder envía un `request` sin presentaciones y la entidad responde de forma automática con un `presentation-request` que lleva el código; el holder envía entonces su `request` completo. Así el flujo es siempre el mismo, y el acuse solo significa "recibida".
+
+En los dos casos la wallet muestra a la persona qué se pide y para qué, la persona acepta, y la wallet envía solo los datos necesarios (divulgación selectiva o predicado), firmados con la clave de titular del chip.
+
+```mermaid title="Intercambio: un solo flujo para emisión y verificación"
+sequenceDiagram
+    %% kinds: H=wallet E=entity
+    actor P as Persona
+    participant H as Holder (wallet)
+    participant E as Entidad
+    alt La inicia la entidad (relación existente)
+        E->>H: presentation-request (formulario, nonce, nonce_expires) en un hilo nuevo
+    else La inicia el holder desde un formulario que pide credenciales
+        H->>E: request sin presentaciones
+        E-->>H: presentation-request (formulario, nonce, nonce_expires) en el mismo hilo
+    end
+    H->>P: Muestra exactamente qué datos se compartirán y para qué
+    P->>H: Aprueba
+    H->>E: request (solo los datos necesarios, Key Binding JWT con nonce y audiencia)
+    E-->>H: ack ("recibida")
+    alt Emisión
+        E->>H: issue (credenciales + recibo de credential.issued)
+    else Verificación
+        E->>H: result (aceptada + recibo de presentation.verified)
+    else No se acepta
+        E->>H: problem report request_rejected
+    end
+```
+
+**Perfil holder: persona o entidad.** En un intercambio, tanto una persona como una entidad actúan con **perfil holder**, con el mismo flujo.
+
+1. **Persona con varios dispositivos.** Sus relaciones y su buzón son los mismos en todos, porque la semilla se sincroniza. Las **copias de sus credenciales son de cada dispositivo**: cada uno tiene sus claves de titular en su chip y pide sus propias copias al emisor de forma automática ([cliente](../client/index.md)). La persona puede presentar desde cualquier dispositivo que tenga copias.
+2. **Entidad como holder.** Sus credenciales viven en su **almacén de entidad**, que maneja su nodo de entidad, no en los dispositivos de sus gestores ni en la consola. Se atan a su **did:keri** (una clave suya que guarda el nodo de entidad), **sin lotes de copias**, porque una entidad es pública y no necesita que sus presentaciones no se puedan relacionar. Los gestores solo **aprueban**, desde sus wallets, según el flujo de aprobación que la entidad tenga configurado (un gestor concreto o firma mancomunada).
+
+**En persona, en un mostrador.** Aquí el sentido es el contrario: la **persona muestra un QR** en su wallet y un **gestor** de la entidad lo escanea.
+
+1. El QR lleva un **código de contacto de un solo uso** (una clave temporal y un buzón), no el identificador de la relación, porque la wallet aún no sabe qué entidad lo escaneará. Caduca a los pocos minutos. Mostrarlo es el consentimiento de la persona para que esa entidad le escriba.
+2. El gestor lo escanea con la cámara del ordenador desde la **consola de entidad**, con la sesión iniciada en la entidad que representa, y el nodo de entidad envía su primer mensaje a ese código de contacto. El QR solo lleva una clave P-256, así que ese primer mensaje MUST NOT llevar datos personales: solo el did:keri de la entidad y la invitación a continuar. Todo es híbrido a partir de la respuesta de la wallet ([criptografía](../cryptography/index.md)).
+3. La wallet comprueba la identidad de la entidad (Almena Trust) y muestra a la persona quién es, que MAY rechazarla. Si la persona acepta, la wallet responde con su did:peer:4 estable para esa entidad y descarta el código de contacto. Si ya existía una relación, continúa (una relación por entidad).
+4. Si no había relación, existe cuando la persona acepta, y en ese momento la entidad escribe `relationship.created`; si ya existía, no se escribe ningún registro nuevo. A partir de ahí el intercambio sigue el flujo normal.
+
+```mermaid title="En persona, en un mostrador: la persona muestra un QR"
+sequenceDiagram
+    %% kinds: W=wallet E=entity
+    actor P as Persona
+    participant W as Wallet
+    actor M as Gestor (consola)
+    participant E as Nodo de entidad
+    W->>P: Muestra un QR con un código de contacto de un solo uso (clave temporal + buzón, caduca en minutos)
+    M->>W: Escanea el QR desde la consola de entidad
+    M->>E: La consola entrega el código de contacto
+    E->>W: Primer mensaje, dirigido al código de contacto
+    W->>W: Comprueba la identidad de la entidad (Almena Trust)
+    W->>P: Muestra quién es la entidad
+    alt La persona acepta
+        W->>E: Responde con su did:peer:4 estable para esta entidad
+        W->>W: Descarta el código de contacto
+        Note over E: Escribe relationship.created (salvo que la relación ya existiera)
+        Note over W,E: El intercambio sigue el flujo normal
+    else La persona rechaza
+        W->>W: Descarta el código de contacto (no hay relación)
+    end
+```
+
+Sin conexión a internet no hay intercambio en la v2026-12-beta.
+
+**Después de una verificación.**
+
+1. En la red queda solo el registro `presentation.verified`: código de operación, hora y hash con sal, sin datos de la persona.
+2. La persona recibe un **recibo** con ese registro.
+3. La entidad SHOULD NOT guardar copia de los datos presentados más allá de lo que necesite su propósito declarado (F3). Si la ley le obliga a conservarlos, es responsabilidad suya (P10).
+
+**Consentimiento informado.** En todo formulario, de emisión o de verificación, la wallet MUST mostrar a la persona **exactamente qué datos suyos va a compartir** (y para qué) antes de que apruebe o rechace la operación. Sin esa aprobación expresa no se envía nada.
+
+## Token de autorización
+
+Caso de uso: [UC-01](../framework/use-cases.md), cobro sin compartir la cuenta bancaria.
+
+**Qué es.** El token es una **credencial verificable de un tipo especial**. La **emite el banco** y su **titular es el comercio**: va ligada al did:keri del comercio y **solo ese comercio** puede usarla. No lleva la cuenta, solo una referencia opaca que únicamente entiende el banco, y su caducidad. No tiene límites de importe ni de periodicidad. Reutiliza el formato, la revocación, los registros y el flujo del intercambio.
+
+**Flujo.**
+
+1. El comercio pide a la persona un **medio de pago**, con el flujo de verificación.
+2. La wallet muestra las credenciales bancarias de la persona y ella **elige una**. Esa credencial **no se envía al comercio**: solo indica a qué banco pedir el token.
+3. La wallet pide a ese banco, por la relación que ya tienen, un token para ese comercio. La persona ve y aprueba el permiso de cobro para ese comercio.
+4. El banco emite el token (registro `token.issued`).
+5. La wallet lo entrega al comercio como respuesta a su petición. El comercio lo presenta al banco para cobrar (registro `token.redeemed`).
+
+```mermaid title="Token de autorización: cobro sin compartir la cuenta bancaria"
+sequenceDiagram
+    %% kinds: W=wallet C=entity B=entity
+    actor P as Persona
+    participant W as Wallet
+    participant C as Comercio
+    participant B as Banco
+    C->>W: presentation-request: un medio de pago
+    W->>P: Muestra las credenciales bancarias de la persona
+    P->>W: Elige una (no se envía al comercio)
+    W->>P: Muestra el permiso de cobro para este comercio
+    P->>W: Aprueba
+    W->>B: token-request (did:keri del comercio, credencial elegida, fecha de fin opcional)
+    B->>W: issue (token + recibo de token.issued + referencia del permiso)
+    W->>C: request con el token
+    Note over C,B: Más tarde, para cobrar
+    C->>B: token-redeem (token, importe, concepto)
+    B->>C: result + recibo de token.redeemed (o request_rejected)
+```
+
+**Permiso, caducidad y renovación.**
+
+1. Se distinguen el **permiso** de la persona, que dura hasta que ella o el banco lo revocan o hasta la fecha que ella elija, y el **token**, que caduca pronto (por ejemplo, 30 días; valor por concretar en pruebas).
+2. **Renueva el comercio**, pidiéndoselo al banco por su relación entre entidades. Si el permiso sigue vigente, el banco emite un token nuevo sin intervención de la persona. Cada renovación queda registrada como `token.issued`.
+3. La wallet MUST mostrar a la persona sus **permisos activos** (comercio y banco), desde donde puede revocar cualquiera.
+
+**Privacidad.** El token no lleva nada de la persona: ni su nombre ni su identificador con el banco, solo una **referencia al azar distinta en cada token**. El comercio no puede relacionarla con nada. El banco sabe a qué comercio autoriza la persona, porque lo necesita para cobrar, y nada más.
+
+**Revocación.** El token lo pueden revocar en cualquier momento **el banco** y **la persona** (desde su wallet, que se lo pide al banco). La revocación se publica en la lista de estado del banco y queda registrada (`token.revoked`).
+
+```mermaid title="Renovación y revocación del token"
+sequenceDiagram
+    %% kinds: W=wallet C=entity B=entity
+    participant W as Wallet
+    participant C as Comercio
+    participant B as Banco
+    Note over C,B: Renovación, antes de que caduque el token
+    C->>B: token-renew (token actual)
+    alt El permiso sigue vigente
+        B->>C: issue (token nuevo) y registra token.issued
+    else El permiso se revocó o terminó
+        B->>C: problem report credential_revoked
+    end
+    Note over W,B: Revocación por la persona
+    W->>B: token-revoke (referencia del permiso)
+    B->>W: ack + recibo de token.revoked
+    Note over B: Publica la revocación en su lista de estado
+    Note over C,B: Revocación por el banco
+    B->>W: revoke-notice + recibo de token.revoked
+```
+
+## Registros y recibos
+
+Cómo se guardan los registros en la red está en [la red, sección 7](../framework/network.md). Aquí se define qué recibe y qué ve la persona.
+
+**El recibo.**
+
+1. Cada vez que una entidad escribe un registro (alta o cierre de relación, emisión, verificación, token…), MUST adjuntar el **registro firmado** al mismo mensaje con el que responde. No hace falta un mensaje aparte.
+2. La wallet lo guarda y, a las **24 horas**, comprueba que está publicado en la red. Si no lo está, lo publica ella ([la red, 7.3](../framework/network.md)).
+3. La wallet MUST mostrar a la persona un **historial** de cada relación en lenguaje sencillo (por ejemplo, "3 de diciembre, 10:15: el banco te emitió tu credencial de cuenta").
+4. La persona MAY **entregar un recibo** a quien quiera (por ejemplo, un auditor o un juez) para demostrar una operación. Solo con ese recibo un tercero puede relacionar el registro con ella (F2).
+
+```mermaid title="Registros y recibos: la wallet se asegura de que el registro se publica"
+sequenceDiagram
+    %% kinds: W=wallet E=entity N=network
+    participant W as Wallet
+    participant E as Entidad
+    participant N as Red
+    E->>E: Escribe y firma el registro (código, hora UTC, compromiso con sal)
+    E->>N: Publica el registro
+    E->>W: Mensaje de respuesta con el recibo (registro firmado, sal, detalles)
+    W->>W: Guarda el recibo en el historial de la relación
+    Note over W: A las 24 horas
+    W->>N: ¿Está publicado el registro?
+    alt Publicado
+        N-->>W: Sí
+    else No publicado
+        W->>N: Publica el registro ella misma (la firma de la entidad lo hace válido)
+    end
+```
+
+**Quién escribe cada registro.** Lo registra la **entidad responsable** de la operación, y la otra parte recibe el recibo.
+
+| Operación | Registra | Recibe el recibo |
+|---|---|---|
+| Alta o cierre de relación | La entidad | La persona, o la otra entidad |
+| Emisión o revocación de credencial | El emisor | El titular |
+| Verificación | El verificador | El holder |
+| Emisión, renovación y revocación de token | El banco | La persona (y el comercio, si renueva él) |
+| Canje del token | El banco | El comercio |
+
+Cuando actúa la persona (por ejemplo, al revocar un token o cerrar una relación), lo pide y la entidad lo registra. **La persona nunca escribe registros**: solo publica un recibo si la entidad no lo hizo.
+
+## Formularios
+
+Las **entidades diseñan, publican y versionan formularios**. Un formulario es la definición pública de un intercambio que la entidad ofrece, y los holders lo consumen para:
+
+- **solicitar** una credencial verificable a la entidad (emisión), o
+- **demostrar** algo a la entidad (presentación).
+
+Pueden consumirlo **holders personas** (desde su wallet) y **holders entidades**.
+
+**Contenido:** ver más abajo "Formato y flujo de solicitud". Cada formulario declara el **propósito** de cada dato que pide, para que la wallet pueda mostrarlo y avisar si pide más de lo necesario (F4), y sus textos de presentación se traducen con etiquetas BCP 47; los códigos siguen en inglés.
+
+**Publicación y versionado:**
+
+- Cada versión de un formulario es un contenido inmutable de la red, identificado por su hash ([la red, 1.1](../framework/network.md)), y está **firmada por la entidad** con las claves de su KEL.
+- Una versión publicada no cambia: un cambio genera una versión nueva. Así un holder sabe exactamente qué aceptó.
+- Toda solicitud de un intercambio MUST referirse a la versión concreta del formulario que usa.
+
+**Competencia del emisor.** Almena verifica la **identidad** de una entidad (con la credencial que Almena Trust publica en la red), pero no garantiza que sea competente para emitir un tipo concreto de credencial. Decidir si confía en ese emisor para ese dato corresponde a quien recibe la credencial.
+
+**Autoaprovisionamiento.** Cada entidad define sus propios tipos de credencial y los formularios que una persona completa para solicitarlas. No necesita permiso de nadie para hacerlo.
+
+**Catálogo de campos.** Para que cada entidad no tenga que inventar sus campos, la plataforma ofrece un **catálogo de tipos de campo predefinidos y reutilizables**, basados en estándares siempre que existan (por ejemplo, el país según ISO 3166). El catálogo forma parte del estándar publicado de Almena. Un formulario SHOULD usar un campo del catálogo cuando exista uno adecuado, y MAY definir campos propios cuando no. Almena es mundial, así que el catálogo de la v2026-12-beta se basa solo en **estándares mundiales**:
+
+- *Tipos básicos*, para los campos propios: texto, número, fecha (ISO 8601), sí/no y lista cerrada de opciones.
+- *Campos predefinidos:* país y nacionalidad (ISO 3166-1), región (ISO 3166-2), idioma (BCP 47), moneda (ISO 4217), sexo (ISO/IEC 5218), teléfono (E.164), correo electrónico, nombre, apellidos, fecha de nacimiento y dirección postal (nombres de *claims* de OpenID Connect), documento de identidad (tipo, número y país emisor), cuenta bancaria (IBAN, ISO 13616) y predicados de edad (`age_over_NN`).
+- Los códigos van en inglés; las etiquetas se traducen, por ejemplo con Unicode CLDR para nombres de países, idiomas y monedas.
+- El catálogo se versiona y puede crecer.
+
+*Futuro:* **perfiles regionales** opcionales (por ejemplo, el PID europeo o los vocabularios SEMIC) que cada entidad pueda elegir como fuente, porque lo europeo no tiene por qué servir en otras regiones. Las fuentes las elige **la entidad** que define la credencial, no la persona.
+
+**Formato y flujo de solicitud.**
+
+1. **El formulario.** Es un documento JSON firmado por la entidad, con el tipo de intercambio (emisión o presentación), el tipo de credencial (`vct`), la versión y la lista de campos. Cada campo es del catálogo o propio, y lleva su propósito declarado. Un campo MAY ser un **documento adjunto** (por ejemplo, una copia de un título), con los formatos y el tamaño máximo que indique la entidad.
+2. **La solicitud.** La persona completa el formulario en su wallet, lo **firma** y lo envía por DIDComm al **buzón de la entidad**. Los adjuntos viajan dentro del mismo mensaje cifrado.
+3. **La respuesta.** La entidad procesa la solicitud y responde con un **rechazo**, que MAY incluir el motivo, o con **la credencial**, emitida en lotes de copias (ver [visión, 5.2](../framework/vision.md)). La emisión genera su registro en la red (`credential.issued`).
+4. **Contenido de la credencial.** La entidad define la información de la credencial. Además, toda credencial MUST incluir los **campos propios de la red**, que exige el propio concepto de credencial verificable: emisor (`iss`, su did:keri), fecha de emisión (`iat`), tipo (`vct`), clave del titular (`cnf`) y referencia de revocación (`status`). La caducidad (`exp`) es OPTIONAL y la decide la entidad.
+5. **Presentaciones.** Lo que pide un formulario de presentación se expresa con **DCQL** (el lenguaje de consulta de OpenID4VP), y su presentación en la wallet sale de los metadatos del tipo `vct`.
+
+**Documento del formulario.** Un formulario contiene:
+
+1. **Identidad:** la entidad (did:keri), el tipo de intercambio (emisión o presentación), el tipo de credencial (`vct` y su versión), la versión del formulario y la fecha de publicación.
+2. **Textos:** un título y una descripción, traducidos con etiquetas BCP 47, y un idioma por defecto para cuando no exista el idioma de la persona.
+3. **Campos:** una lista. Cada campo lleva un código; su origen (un campo del catálogo, con la versión del catálogo, o un tipo básico); si es obligatorio; su finalidad, traducida; y su etiqueta, traducida (los campos del catálogo toman la etiqueta del catálogo). Una lista cerrada lleva sus opciones; un adjunto, los formatos admitidos y el tamaño máximo.
+4. **Credenciales que pide:** la consulta DCQL, si el formulario pide credenciales.
+5. **Plazo orientativo** (MAY).
+6. **Firma** de la entidad con una clave vigente de su KEL.
+
+**Versiones activas.**
+
+1. Para cada tipo de credencial, una entidad tiene **una sola versión activa** del formulario de solicitud. Publicar una versión nueva desactiva la anterior. Las solicitudes nuevas MUST usar la versión activa; las que ya se enviaron con la anterior se procesan con la versión que usaron.
+2. El **tipo de credencial** (`vct`) también se versiona. Las versiones antiguas **no pierden validez**: son simplemente versiones distintas.
+3. Si una credencial está vigente o no lo decide **solo su revocación** (y su caducidad, si la entidad la fijó), no la versión de su tipo ni la de su formulario.
+
+**Dónde se listan y quién los aprueba.**
+
+1. Los formularios de una entidad se listan en su **entrada del directorio público de entidades**: por cada tipo de credencial, la versión activa de su formulario. No van en el KEL, que es solo para las claves.
+2. Publicar o cambiar un formulario, o una versión de un tipo de credencial, sigue el **flujo de aprobación que la entidad tenga configurado** (un gestor concreto o firma mancomunada; ver [cliente](../client/index.md)). La responsabilidad recae en los gestores, y la aprobación queda en la auditoría interna de la entidad ([la red, sección 7](../framework/network.md)).
+
+## Gestión de entidades
+
+Cómo funcionan la consola de entidad y las wallets de los gestores está en el [cliente](../client/index.md). Aquí se definen los mensajes.
+
+**Credencial de gestor.** La emite la entidad con el flujo normal de emisión, sobre su relación con la persona: es una credencial de tipo `almena.manager` que lleva la entidad, las claves públicas del gestor para esa entidad y, opcionalmente, un nombre o un rol. Se emite en una sola copia por dispositivo, atada a una clave de holder del chip seguro de ese dispositivo. Retirar a un gestor la revoca (`credential.revoked`).
+
+**Inicio de sesión en la consola.** Es una verificación en la que la consola actúa como verificador en nombre de la entidad. La consola no tiene relación con la persona, así que la petición viaja en el QR, como en el mostrador, en sentido contrario.
+
+1. El QR de inicio de sesión lleva un `presentation-request` fuera de banda para la credencial `almena.manager`, con el `nonce`, su caducidad, la clave de sesión efímera de la consola y el buzón temporal donde responder.
+2. La wallet responde con un `request` que lleva la presentación de cada credencial de gestor elegida, cifrado para la clave de sesión. El Key Binding JWT lleva el `nonce` y, como audiencia, la clave de sesión.
+3. La consola abre una sesión con cada nodo de entidad, que vuelve a comprobar la presentación ([interfaz, 10](../interface/index.md)).
+4. El inicio de sesión no escribe ningún registro de actividad: va al registro de auditoría interno de la entidad.
+5. **Modo de creación.** Para crear una entidad nueva, el QR no pide credencial y la wallet responde con un `request` sin presentaciones, solo para abrir la sesión ([cliente](../client/index.md)).
+
+```mermaid title="Inicio de sesión en la consola de entidad con la wallet"
+sequenceDiagram
+    %% kinds: W=wallet C=console N=entity
+    actor P as Gestor
+    participant W as Wallet (móvil)
+    participant C as Consola de entidad
+    participant N as Nodo de entidad
+    C->>C: Genera una clave de sesión efímera y pide a un mediador un buzón temporal
+    C->>P: Muestra el QR de inicio de sesión (presentation-request, nonce, clave de sesión, buzón)
+    P->>W: Escanea el QR
+    W->>P: Muestra las entidades que la persona puede gestionar
+    P->>W: Elige una o varias y aprueba
+    W->>C: request: presentaciones de la credencial de gestor (nonce, audiencia = clave de sesión)
+    C->>C: Comprueba cada presentación
+    C->>N: Abre una sesión con la presentación
+    N->>N: La vuelve a comprobar y anota el inicio de sesión en el registro de auditoría
+    N-->>C: Sesión abierta
+    Note over C,N: La consola lee y prepara. No guarda nada al cerrar la sesión.
+```
+
+**Aprobaciones.** La consola solo prepara operaciones. El nodo de entidad pide las firmas de los gestores sobre su relación con la entidad y ejecuta la operación cuando alcanza el umbral del flujo de aprobación (o del KEL, si es un evento del KEL).
+
+1. El nodo de entidad envía un `approval-request` a la wallet de cada gestor que deba aprobar.
+2. La wallet muestra al gestor la entidad, la operación y sus consecuencias, y pide la verificación local del usuario.
+3. El gestor responde con un `approval` firmado con su clave de gestor, o la rechaza.
+4. Con suficientes aprobaciones, el nodo de entidad ejecuta la operación (si es un evento del KEL, lo publica) y la anota en el registro de auditoría interno.
+
+```mermaid title="Aprobación de una operación desde las wallets de los gestores"
+sequenceDiagram
+    %% kinds: C=console N=entity W1=wallet W2=wallet
+    participant C as Consola de entidad
+    participant N as Nodo de entidad
+    participant W1 as Wallet del gestor 1
+    participant W2 as Wallet del gestor 2
+    C->>N: Prepara una operación (por ejemplo, publicar un formulario)
+    N->>W1: approval-request (operación, qué cambia, plazo)
+    N->>W2: approval-request (operación, qué cambia, plazo)
+    W1->>N: approval, firmado con la clave de gestor
+    W2->>N: approval, firmado con la clave de gestor
+    alt Se alcanza el umbral
+        N->>N: Ejecuta la operación (un evento del KEL se publica en la red)
+        N->>N: La anota en el registro de auditoría interno
+        N-->>C: Operación hecha
+    else Rechazada o fuera de plazo
+        N-->>C: Operación no hecha
+    end
+```
+
+**Cerrar una sesión desde la wallet.** La wallet MAY cerrar cualquier sesión activa de la consola con un `session-end` enviado a la entidad, que la cierra en el acto.
+
+## Catálogo de mensajes
+
+Todos los mensajes viajan como mensajes DIDComm v2 dentro de la relación (`did:peer:4` por pares del lado de la persona, `did:keri` del lado de la entidad).
+
+| Grupo | Mensaje | Emisor → destinatario | Para qué |
+|---|---|---|---|
+| Intercambio | `request` | holder → entidad | Solicitud firmada de un formulario que inicia una emisión o una verificación. |
+| Intercambio | `presentation-request` | entidad → holder | La entidad inicia una verificación y envía el formulario con su nonce. |
+| Intercambio | `ack` | entidad → holder | "Recibida": confirma la solicitud. No lleva nonce. |
+| Intercambio | `issue` | entidad → holder | Respuesta de emisión: la credencial (en lotes para personas) y el recibo del registro. |
+| Intercambio | `result` | entidad → holder | Respuesta de verificación: el resultado y el recibo del registro; sin credencial. |
+| Intercambio | `cancel` | holder → entidad | El holder retira una solicitud pendiente. |
+| Relación | `close` | cualquiera de las partes | Cierra la relación (`relationship.ended`). |
+| Relación | `mailbox-change` | cualquiera de las partes | Anuncia un buzón (mediador) nuevo para la relación. |
+| Credenciales | `refill` | wallet → emisor | Pide un lote nuevo de copias de una credencial ya emitida. |
+| Token | `token-request` | wallet → banco | Pide al banco que emita un token para un comercio concreto. |
+| Token | `token-revoke` | wallet → banco | La persona revoca el permiso que respalda un token. |
+| Token | `token-renew` | comercio → banco | El comercio renueva un token antes de que caduque. |
+| Token | `token-redeem` | comercio → banco | El comercio canjea el token. |
+| Avisos | `revoke-notice` | entidad → holder | La entidad revocó por su cuenta una credencial o un token. |
+| Avisos | `incident-notice` | entidad → holder | Tras un incidente, la entidad ofrece copias nuevas y el titular las pide ([incidentes](../framework/incidents.md)). |
+| Gestión | `approval-request` | entidad → gestor | Pide a un gestor que apruebe una operación de la entidad. |
+| Gestión | `approval` | gestor → entidad | El gestor aprueba o rechaza la operación, firmada con su clave de gestor. |
+| Gestión | `session-end` | gestor → entidad | Cierra una sesión activa de la consola. |
+
+### Cabecera común
+
+Todo mensaje lleva la cabecera estándar de DIDComm v2: `id` (único), `type` (tipo de mensaje de Almena y su versión, según los [registros, 2](../framework/registries.md)), `from`, `to`, `created_time` y `thid` (identificador del hilo que une un `request`, su `ack` y su respuesta).
+
+### Campos de `request`
+
+| Campo | Obligatorio | Contenido |
+|---|---|---|
+| `form` | MUST | La entidad, el tipo de credencial (`vct`) y la versión del formulario. |
+| `fields` | MUST | El valor de cada campo del formulario. |
+| `mailbox` | primer mensaje de una relación | La dirección del buzón de la persona (no va en el documento del did:peer:4). |
+| `attachments` | MAY | Documentos, si el formulario los pide (adjuntos DIDComm). |
+| `holder_keys` | emisión a una persona | Las 10 claves públicas de titular, una por copia del lote (una sola para una credencial de gestor, que tiene una copia por dispositivo). |
+| `presentations` | si el formulario pide credenciales | Las presentaciones (solo los datos necesarios), cada una con su Key Binding JWT con el nonce de la entidad. |
+
+### Campos de `presentation-request`
+
+| Campo | Obligatorio | Contenido |
+|---|---|---|
+| `form` | MUST | La entidad, el tipo de credencial y la versión del formulario. El formulario ya dice qué credenciales pide (DCQL) y para qué sirve cada dato, así que no se repiten. |
+| `nonce` | MUST | El código de un solo uso. |
+| `nonce_expires` | MUST | Hasta cuándo vale el código. Pasado ese momento, la entidad responde `nonce_invalid`. |
+
+Si responde a un `request` del holder, va en el mismo hilo (`thid`). Si lo inicia la entidad, abre un hilo nuevo.
+
+### Campos de `issue` y `result`
+
+1. **`issue`** (respuesta de emisión): las **credenciales** (10 copias para una persona, cada una ligada a una de las claves enviadas en el `request`, en el mismo orden; una sola copia para una credencial de gestor; para una entidad, una sola copia ligada a su did:keri), el **recibo** del registro `credential.issued` y una **referencia a la emisión** que la wallet usa después en el `refill`.
+2. **`result`** (respuesta de verificación): el **resultado** (aceptada) y el **recibo** del registro `presentation.verified`.
+
+Si la entidad no acepta, en una emisión o en una verificación, responde con un problem report con el código `request_rejected` y un motivo opcional. Así `result` solo lleva respuestas positivas, y el rechazo funciona igual en los dos casos.
+
+**Recibos en una respuesta.** Toda respuesta que lleva recibos (`issue`, `result`, `ack`, `close`, `revoke-notice`) los pone en una **lista `receipts`**, porque la primera respuesta de una relación lleva dos: `relationship.created` y el de la operación.
+
+### Campos de los mensajes sencillos
+
+1. **`ack`:** solo el hilo (`thid`) del `request` que confirma. MAY llevar un tiempo estimado de respuesta, que es solo orientativo.
+2. **`cancel`:** solo el hilo del `request` que se retira. Si la entidad ya respondió, contesta con un problem report.
+3. **`close`:** un motivo opcional. La entidad es responsable del registro `relationship.ended`. Si cierra la persona, la entidad confirma con un `ack` que lleva el recibo. Si cierra la entidad, el recibo va en el propio `close`.
+4. **`mailbox-change`:** la dirección del buzón nuevo y desde cuándo vale. El buzón antiguo se mantiene hasta que se vacía, con un máximo de 30 días.
+5. **`refill`:** qué credencial se repone (una referencia a la emisión original) y 10 claves públicas de titular nuevas. El emisor responde con un `issue`: un lote nuevo de la misma credencial, con el mismo estado y la misma caducidad. No genera un registro nuevo, porque es la misma credencial.
+
+### Campos de los mensajes del token
+
+1. **`token-request`** (wallet → banco): el comercio (su did:keri), la credencial del banco que eligió la persona y, si la persona quiere, una fecha de fin del permiso. El banco responde con un `issue` que lleva el token, el recibo de `token.issued` y una referencia al permiso.
+2. **Entrega al comercio:** sin mensaje nuevo. La wallet envía el token dentro del `request` con el que responde a la petición de medio de pago del comercio. El token viaja **sin Key Binding JWT**, porque su titular es el comercio, y el nonce no se le aplica. El comercio MUST comprobar la firma del banco, que el tipo es el de token, que `cnf` es su propio did:keri y que no está revocado. La posesión se prueba al cobrar: `token-redeem` va firmado por el did:keri del comercio. Las demás credenciales del mismo `request` mantienen su Key Binding JWT con el nonce.
+3. **`token-revoke`** (wallet → banco): la referencia al permiso. El banco confirma con un `ack` que lleva el recibo de `token.revoked`.
+4. **`token-renew`** (comercio → banco): el token actual. El banco responde con un `issue` con el token nuevo. Si el permiso ya no está en vigor, responde con un problem report `credential_revoked`.
+5. **`token-redeem`** (comercio → banco): el token, el importe y el concepto del cobro. El banco responde con un `result` y el recibo de `token.redeemed`, o lo rechaza con `request_rejected`. Cómo se ejecuta el pago es cosa del banco (P10). No hace falta nonce: el mensaje va firmado por el did:keri del comercio, y el banco MUST rechazar un mensaje que ya haya recibido (mismo `id`).
+
+### Campos de `revoke-notice`
+
+Qué se ha revocado (la referencia a la emisión o al permiso del token), un motivo opcional y el recibo de `credential.revoked` o `token.revoked`.
+
+### Campos de `incident-notice`
+
+La referencia al aviso de incidente publicado en la red y la lista de emisiones que la entidad reemite para ese titular. La wallet responde con un `refill` por cada una; un titular entidad con un token, con `token-renew` ([incidentes, 2](../framework/incidents.md)).
+
+### Campos de los mensajes de gestión
+
+1. **`approval-request`** (entidad → gestor): la operación (tipo y contenido, por ejemplo la versión del formulario o el evento del KEL que hay que firmar), una descripción en lenguaje claro de lo que cambia, quién más tiene que aprobar y hasta cuándo se puede aprobar.
+2. **`approval`** (gestor → entidad): el hilo del `approval-request`, la decisión (aprobar o rechazar) y, si aprueba, la firma con su clave de gestor sobre la operación. Si es un evento del KEL, la firma es la que KERI exige para ese evento.
+3. **`session-end`** (gestor → entidad): la sesión de la consola que hay que cerrar (la clave de sesión que usó).
+
+El inicio de sesión en la consola usa los mensajes `presentation-request` fuera de banda y `request` del intercambio, con los campos adicionales de la clave de sesión y el buzón temporal de la consola.
+
+También se usan mensajes estándar de DIDComm v2: **problem report** (errores, con los códigos de [la interfaz, sección 9](../interface/index.md)), **Discover Features 2.0** y **Out-of-Band** (invitaciones). Un rechazo se envía como problem report con el código `request_rejected`.
+
+## Consideraciones de seguridad y privacidad
+
+La visión general está en el [modelo de amenazas](../framework/threat-model.md).
+
+- **Repetición.** Una presentación está ligada al nonce y a la audiencia de la entidad; un `token-redeem`, a su `id` de mensaje. Un mensaje copiado no le sirve a nadie más.
+- **Hilos.** Una wallet SHOULD ignorar una respuesta cuyo `thid` no corresponda a una petición que tenga pendiente, para que nadie pueda colar una credencial o un resultado no pedidos.
+- **Formularios que cambian.** Cada petición se refiere a una versión inmutable y firmada del formulario, así que la entidad no puede cambiar después lo que la persona aceptó.
+- **Adjuntos.** Son contenido no fiable para quien los recibe. La entidad SHOULD tratarlos como tal (por ejemplo, comprobando su formato antes de abrirlos).
+- **Identificador estable.** Como el did:peer:4 es siempre el mismo para cada entidad, la entidad puede ligar el historial de una persona tras un cierre y una vuelta. Se acepta; no afecta a F2 entre entidades.
+- **Entregar un recibo.** Quien recibe un recibo con su sal conoce esa operación y sus partes. La persona SHOULD entregarlo solo a quien lo necesite.
+- **Mostrador.** El primer mensaje de la entidad a un código de contacto no lleva datos personales, y el código es de un solo uso.
+- **Token.** El comercio no sabe nada de la persona por el token. El banco sabe a qué comercios autoriza la persona, porque lo necesita para cobrar.
+
+## Preguntas abiertas
+
+Ninguna por ahora.

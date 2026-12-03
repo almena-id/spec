@@ -1,0 +1,245 @@
+---
+// Draws the Mermaid diagrams of the page (see plugins/remark-mermaid.mjs) with the
+// Terminal Noir colours, and draws them again when the reader switches theme.
+---
+
+<script>
+	import { KINDS, type Kind, type Family } from './resource-kinds';
+	const blocks = [...document.querySelectorAll<HTMLElement>('pre.al-mermaid')];
+	if (blocks.length) {
+		const sources = blocks.map((b) => b.textContent ?? '');
+		const { default: mermaid } = await import('mermaid');
+		const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+		// Measure text with the site's fonts, not the fallback ones.
+		await document.fonts.ready;
+		// A diagram wider than the column is never shrunk below MIN_SCALE of its natural
+		// size, so its text stays readable: the figure scrolls sideways instead. Every
+		// diagram that does not fit at its natural size also gets an "Expand" button that
+		// shows it at full size in a dialog.
+		const MIN_SCALE = 0.9;
+		const es = document.documentElement.lang.startsWith('es');
+		const label = { open: es ? 'Ampliar' : 'Expand', close: es ? 'Cerrar' : 'Close' };
+		let dialog: HTMLDialogElement | undefined;
+		function openDialog(block: HTMLElement) {
+			if (!dialog) {
+				dialog = document.createElement('dialog');
+				dialog.className = 'al-diagram-dialog';
+				dialog.innerHTML = `<button type="button" class="al-diagram-close">${label.close}</button><div class="al-diagram-full"></div>`;
+				dialog.querySelector('button')!.addEventListener('click', () => dialog!.close());
+				dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog!.close(); });
+				document.body.append(dialog);
+			}
+			const full = dialog.querySelector<HTMLElement>('.al-diagram-full')!;
+			const svg = block.querySelector('svg')!.cloneNode(true) as SVGSVGElement;
+			const w = svg.viewBox.baseVal.width;
+			svg.removeAttribute('style');
+			svg.style.width = `${w}px`;
+			svg.style.maxWidth = 'none';
+			full.replaceChildren(svg);
+			dialog.showModal();
+		}
+		function fit(block: HTMLElement) {
+			const svg = block.querySelector('svg');
+			const figure = block.closest('figure');
+			if (!svg || !figure) return;
+			const w = svg.viewBox.baseVal.width;
+			if (!w) return;
+			svg.style.maxWidth = 'none';
+			svg.style.width = `max(min(100%, ${w}px), ${Math.round(w * MIN_SCALE)}px)`;
+			let button = figure.querySelector<HTMLButtonElement>('.al-diagram-expand');
+			const column = block.clientWidth;
+			if (w <= column) { button?.remove(); return; }
+			if (!button) {
+				button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'al-diagram-expand';
+				button.textContent = label.open;
+				button.addEventListener('click', () => openDialog(block));
+				figure.prepend(button);
+			}
+		}
+		// Kinds of resource (./resource-kinds.ts). Every diagram marks each resource with its
+		// kind, so that a kind has the same colour, shape and icon everywhere, and gets a legend:
+		// - flowcharts: the node's shape in the source plus `:::kind` (the class
+		//   definitions are added here, with the theme's colours);
+		// - sequence diagrams: a comment `%% kinds: W=wallet E=entity`; `actor` is a person.
+		const isKind = (k: string): k is Kind => k in KINDS;
+		const kindColor = (k: Kind) => css(`--al-kind-${KINDS[k].colour}`);
+		const tint = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}24` : hex);
+		const SWATCH: Record<Family, string> = {
+			person: '<rect x="1" y="3" width="24" height="12" rx="6"/>',
+			wallet: '<rect x="1" y="2" width="24" height="14" rx="4"/>',
+			console: '<rect x="1" y="2" width="24" height="14"/><path class="al-line" d="M5 2v14M21 2v14"/>',
+			entity: '<rect x="1" y="2" width="24" height="14"/>',
+			store: '<path d="M4 4v10c0 2.2 18 2.2 18 0V4"/><ellipse cx="13" cy="4" rx="9" ry="2.5"/>',
+			network: '<rect x="1" y="2" width="24" height="14" stroke-dasharray="4 2.5"/>',
+		};
+		const icon = (k: Kind, size: number) =>
+			`<svg class="al-kind-icon" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KINDS[k].icon}</svg>`;
+
+		// Kinds a source uses, in legend order, and for a sequence diagram its participants.
+		function kindsOf(source: string) {
+			const used = new Set<Kind>();
+			const participants: [string, Kind][] = [];
+			for (const m of source.matchAll(/:::([a-z]+)/g)) if (isKind(m[1])) used.add(m[1]);
+			const line = /^\s*%%\s*kinds:(.*)$/m.exec(source)?.[1] ?? '';
+			for (const m of line.matchAll(/([\w-]+)=([a-z]+)/g)) {
+				if (isKind(m[2])) { used.add(m[2]); participants.push([m[1], m[2]]); }
+			}
+			if (/^\s*actor\s/m.test(source)) used.add('person');
+			return { used: (Object.keys(KINDS) as Kind[]).filter((k) => used.has(k)), participants };
+		}
+		function withClasses(source: string, used: Kind[]) {
+			if (!/^\s*(flowchart|graph)\b/.test(source) || !used.length) return source;
+			const defs = used.map((k) => {
+				const c = kindColor(k);
+				const dash = KINDS[k].family === 'network' ? ',stroke-dasharray:6 4' : '';
+				return `    classDef ${k} fill:${tint(c)},stroke:${c},stroke-width:1.5px${dash}`;
+			});
+			return `${source.trimEnd()}\n${defs.join('\n')}\n`;
+		}
+		// The kind's icon, on a round badge over the top-left corner of the resource.
+		function badge(parent: Element, x: number, y: number, k: Kind) {
+			const c = kindColor(k);
+			const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+			g.setAttribute('class', 'al-kind-badge');
+			g.setAttribute('transform', `translate(${x} ${y})`);
+			g.style.color = c;
+			g.innerHTML = `<circle r="13"/><g transform="translate(-9 -9) scale(.75)">${KINDS[k].icon}</g>`;
+			parent.append(g);
+		}
+		function markNodes(block: HTMLElement, used: Kind[]) {
+			for (const k of used) {
+				for (const node of block.querySelectorAll<SVGGraphicsElement>(`g.node.${k}`)) {
+					const box = node.getBBox();
+					badge(node, box.x, box.y, k);
+				}
+			}
+		}
+		function markParticipants(block: HTMLElement, participants: [string, Kind][]) {
+			for (const [id, k] of participants) {
+				const c = kindColor(k);
+				for (const r of block.querySelectorAll<SVGRectElement>(`rect.actor[name="${CSS.escape(id)}"]`)) {
+					r.style.fill = tint(c);
+					r.style.stroke = c;
+					if (k === 'wallet') { r.setAttribute('rx', '6'); r.setAttribute('ry', '6'); }
+					if (KINDS[k].family === 'network') r.style.strokeDasharray = '6 4';
+					const x = Number(r.getAttribute('x')), y = Number(r.getAttribute('y'));
+					badge(r.parentElement!, x, y, k);
+				}
+			}
+			// Persons (`actor`) take the person colour, as in the legend.
+			const person = kindColor('person');
+			for (const el of block.querySelectorAll<SVGElement>('.actor-man line, .actor-man circle')) el.style.stroke = person;
+		}
+		function legend(block: HTMLElement, used: Kind[]) {
+			const figure = block.closest('figure');
+			if (!figure) return;
+			figure.querySelector('.al-diagram-legend')?.remove();
+			if (!used.length) return;
+			const list = document.createElement('ul');
+			list.className = 'al-diagram-legend';
+			list.setAttribute('aria-label', es ? 'Leyenda' : 'Legend');
+			list.innerHTML = used.map((k) =>
+				`<li style="color:${kindColor(k)}">${icon(k, 18)}<svg class="al-kind-swatch" viewBox="0 0 26 18" aria-hidden="true">${SWATCH[KINDS[k].family]}</svg><span>${KINDS[k][es ? 'es' : 'en']}</span></li>`,
+			).join('');
+			const caption = figure.querySelector('figcaption');
+			if (caption) caption.before(list); else figure.append(list);
+		}
+
+		// Badges stick out of the top-left corner: widen the drawing so they are not cut.
+		function roomForBadges(block: HTMLElement) {
+			const svg = block.querySelector('svg');
+			if (!svg || !svg.querySelector('.al-kind-badge')) return;
+			const v = svg.viewBox.baseVal;
+			svg.setAttribute('viewBox', `${v.x - 14} ${v.y - 14} ${v.width + 14} ${v.height + 14}`);
+		}
+
+		let run = 0;
+		async function draw() {
+			const id = ++run;
+			const text = css('--sl-color-white');
+			const muted = css('--sl-color-gray-3');
+			const accent = css('--sl-color-accent');
+			const raised = css('--al-surface-raised');
+			const base = css('--al-surface-base');
+			const line = css('--sl-color-gray-4');
+			const low = css('--sl-color-accent-low');
+			mermaid.initialize({
+				startOnLoad: false,
+				securityLevel: 'strict',
+				theme: 'base',
+				fontFamily: '"JetBrains Mono Variable", ui-monospace, monospace',
+				themeVariables: {
+					darkMode: document.documentElement.dataset.theme !== 'light',
+					fontSize: '14px',
+					background: base,
+					primaryColor: raised,
+					primaryTextColor: text,
+					primaryBorderColor: accent,
+					secondaryColor: low,
+					tertiaryColor: raised,
+					lineColor: line,
+					textColor: text,
+					mainBkg: raised,
+					nodeBorder: accent,
+					clusterBkg: base,
+					clusterBorder: line,
+					edgeLabelBackground: base,
+					actorBkg: raised,
+					actorBorder: accent,
+					actorTextColor: text,
+					actorLineColor: line,
+					signalColor: text,
+					signalTextColor: text,
+					labelBoxBkgColor: raised,
+					labelBoxBorderColor: accent,
+					labelTextColor: text,
+					loopTextColor: muted,
+					noteBkgColor: low,
+					noteBorderColor: accent,
+					noteTextColor: text,
+					activationBkgColor: low,
+					activationBorderColor: accent,
+					sequenceNumberColor: base,
+					altBackground: raised,
+				},
+				sequence: {
+					mirrorActors: false,
+					showSequenceNumbers: false,
+					useMaxWidth: true,
+					wrap: true,
+					width: 190,
+					actorMargin: 60,
+					noteMargin: 12,
+					messageMargin: 32,
+					messageFontSize: 14,
+					noteFontSize: 13,
+					actorFontSize: 14,
+					boxTextMargin: 6,
+				},
+				state: { useMaxWidth: true },
+				flowchart: { curve: 'basis', useMaxWidth: true },
+			});
+			for (const [i, block] of blocks.entries()) {
+				try {
+					const { used, participants } = kindsOf(sources[i]);
+					const { svg } = await mermaid.render(`al-mermaid-${id}-${i}`, withClasses(sources[i], used));
+					if (id !== run) return;
+					block.innerHTML = svg;
+					markNodes(block, used);
+					markParticipants(block, participants);
+					roomForBadges(block);
+					legend(block, used);
+					fit(block);
+					block.dataset.drawn = '';
+				} catch (e) {
+					console.error('Mermaid', e);
+				}
+			}
+		}
+		await draw();
+		new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+	}
+</script>

@@ -1,0 +1,48 @@
+# https://taskfile.dev
+version: '3'
+
+tasks:
+  default:
+    desc: List the available tasks
+    cmds:
+      - task --list
+    silent: true
+
+  install:
+    desc: Install dependencies
+    cmds:
+      - npm install
+    sources:
+      - package.json
+      - package-lock.json
+    generates:
+      - node_modules/.package-lock.json
+
+  dev:
+    desc: Start the local server with live reload (http://localhost:4321)
+    deps: [install]
+    cmds:
+      - npx astro dev
+
+  build:
+    desc: Build the static site into dist/
+    deps: [install]
+    cmds:
+      - npx astro build
+
+  preview:
+    desc: Serve the built site from dist/
+    deps: [build]
+    cmds:
+      - npx astro preview
+
+  check-links:
+    desc: Build the site and check that no internal link is broken
+    deps: [build]
+    cmds:
+      - node scripts/check-links.mjs
+
+  clean:
+    desc: Remove build output and caches
+    cmds:
+      - rm -rf dist .astro

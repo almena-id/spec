@@ -1,0 +1,20 @@
+---
+// "All versions" menu: latest first, then every version, newest first.
+// Each entry opens the same page in that version (or its home page
+// when outside the specification).
+import Dropdown from './Dropdown.astro';
+import { versions, latest } from '../versions.mjs';
+
+const es = Astro.locals.starlightRoute.locale === 'es';
+const p = es ? '/es' : '';
+const path = Astro.url.pathname;
+const match = path.match(/\/v(\d{4}-\d{2}(?:-beta)?)\//);
+const current = match?.[1];
+const target = (seg: string) => (current ? path.replace(`/v${current}/`, `/${seg}/`) : `${p}/${seg}/`);
+const items = [
+	{ label: `latest (v${latest})`, href: target('latest'), current: current === latest },
+	...versions.map(({ id }) => ({ label: `v${id}`, href: target(`v${id}`), current: false })),
+];
+---
+
+<Dropdown class="al-version-menu" label={es ? 'Todas las versiones' : 'All versions'} shortLabel={es ? 'Versiones' : 'Versions'} items={items} />

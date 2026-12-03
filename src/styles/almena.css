@@ -1,0 +1,856 @@
+/* Almena look on top of Starlight, in the spirit of the Terminal Noir theme:
+   near-black (or warm paper) surfaces, zinc greys, a single amber accent,
+   serif headings, sans-serif body and monospace labels. */
+
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/newsreader';
+@import '@fontsource-variable/jetbrains-mono';
+
+/* ---------- Palette and type ---------- */
+
+:root {
+	--al-font-serif: 'Newsreader Variable', Georgia, serif;
+	--al-font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+	--sl-font: 'Inter Variable', system-ui, sans-serif;
+	--sl-font-mono: var(--al-font-mono);
+
+	/* Dark (default) */
+	--al-surface-base: #0b0b0c;
+	--al-surface-raised: #121214;
+	--al-surface-elevated: #18181b;
+	--al-border: #222226;
+	--al-on-accent: #0b0b0c;
+
+	--sl-color-white: #f4f4f5;
+	--sl-color-gray-1: #e4e4e7;
+	--sl-color-gray-2: #a1a1aa;
+	--sl-color-gray-3: #86868f;
+	--sl-color-gray-4: #64646b;
+	--sl-color-gray-5: #222226;
+	--sl-color-gray-6: #121214;
+	--sl-color-black: #0b0b0c;
+
+	--sl-color-accent-low: #2b1f0b;
+	--sl-color-accent: #f5a623;
+	--sl-color-accent-high: #facf9e;
+
+	/* Kinds of resource in diagrams (see src/components/Mermaid.astro). */
+	--al-kind-person: #c8c8cf;
+	--al-kind-wallet: #5fb0ff;
+	--al-kind-console: #3ccfb4;
+	--al-kind-entity: #f5a623;
+	--al-kind-network: #b98cff;
+
+	--sl-color-bg-nav: var(--al-surface-base);
+	--sl-color-bg-sidebar: var(--al-surface-base);
+	--sl-color-hairline: var(--al-border);
+	--sl-color-hairline-light: var(--al-border);
+	--sl-color-hairline-shade: #000;
+
+	/* Content uses the full available width (Starlight's default cap is 45rem). */
+	--sl-content-width: 100%;
+}
+
+:root[data-theme='light'] {
+	--al-surface-base: #fbfaf7;
+	--al-surface-raised: #f1efea;
+	--al-surface-elevated: #e9e6df;
+	--al-border: #dcd8cf;
+	--al-on-accent: #fbfaf7;
+
+	--sl-color-white: #1c1a17;
+	--sl-color-gray-1: #2b2824;
+	--sl-color-gray-2: #5e5a53;
+	--sl-color-gray-3: #64605a;
+	--sl-color-gray-4: #88837a;
+	--sl-color-gray-5: #dcd8cf;
+	--sl-color-gray-6: #f1efea;
+	--sl-color-gray-7: #f6f4f0;
+	--sl-color-black: #fbfaf7;
+
+	--sl-color-accent-low: #f1e3c6;
+	--sl-color-accent: #865700;
+	--sl-color-accent-high: #5a3a00;
+
+	--al-kind-person: #4a4740;
+	--al-kind-wallet: #1d5fae;
+	--al-kind-console: #0b7566;
+	--al-kind-entity: #865700;
+	--al-kind-network: #6a3cc0;
+
+	--sl-color-hairline-shade: var(--al-border);
+}
+
+::selection {
+	background: color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
+}
+
+/* Headings in the serif face, regular weight. */
+.sl-markdown-content :is(h1, h2, h3, h4),
+h1#_top,
+.hero [data-page-title] {
+	font-family: var(--al-font-serif);
+	font-weight: 500;
+	letter-spacing: -0.01em;
+	color: var(--sl-color-white);
+}
+.sl-markdown-content h2 {
+	padding-top: 0.5rem;
+	border-top: 1px solid var(--al-border);
+}
+.sl-markdown-content h3 {
+	color: var(--sl-color-gray-1);
+}
+
+/* Links: amber underline. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+	color: var(--sl-color-white);
+	text-decoration-color: var(--sl-color-accent);
+	text-underline-offset: 0.2em;
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+	color: var(--sl-color-accent);
+}
+
+/* Code: raised surface, mono. */
+.sl-markdown-content :not(pre) > code {
+	background: var(--al-surface-elevated);
+	border: 1px solid var(--al-border);
+	border-radius: 3px;
+	padding: 0.05em 0.35em;
+}
+
+/* Tables: mono, uppercase header on a raised surface. */
+.sl-markdown-content thead th {
+	background: var(--al-surface-raised);
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--sl-color-gray-2);
+}
+
+/* Block quotes (decisions, notes): amber edge on a raised surface. */
+.sl-markdown-content blockquote {
+	border-inline-start: 2px solid var(--sl-color-accent);
+	background: var(--al-surface-raised);
+	padding: 0.6rem 1rem;
+	border-radius: 0 4px 4px 0;
+}
+
+/* Buttons: amber, square-ish, mono uppercase. */
+.sl-link-button {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs) !important;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	border-radius: 3px !important;
+}
+.sl-link-button.primary {
+	background: var(--sl-color-accent) !important;
+	border-color: var(--sl-color-accent) !important;
+	color: var(--al-on-accent) !important;
+}
+.sl-link-button.secondary {
+	background: transparent !important;
+	border: 1px solid var(--sl-color-gray-4) !important;
+	color: var(--sl-color-white) !important;
+}
+.sl-link-button.minimal {
+	color: var(--sl-color-gray-2) !important;
+}
+
+/* ---------- Header ---------- */
+
+/* Site title as a terminal prompt with an amber cursor. */
+.site-title {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-base);
+	font-weight: 600;
+	color: var(--sl-color-white) !important;
+}
+.site-title span::after {
+	content: '▌';
+	margin-inline-start: 0.1em;
+	color: var(--sl-color-accent);
+	animation: al-blink 1.1s steps(1) infinite;
+}
+@keyframes al-blink {
+	50% {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.site-title span::after {
+		animation: none;
+	}
+}
+
+/* "— version v2026-12-beta" next to the site title */
+.al-title {
+	display: flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	min-width: 0;
+}
+.al-title-version {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	color: var(--sl-color-gray-3);
+	white-space: nowrap;
+}
+@media (max-width: 49.99rem) {
+	.al-title-version {
+		display: none;
+	}
+}
+
+/* Top menu and dropdown labels: mono, uppercase, small. */
+.al-topnav {
+	display: flex;
+	align-items: center;
+	gap: 1.5rem;
+	margin-inline-end: 0.5rem;
+}
+.al-topnav > a,
+.al-dropdown > summary {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	font-weight: 500;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--sl-color-gray-2);
+	text-decoration: none;
+	white-space: nowrap;
+}
+.al-topnav > a:hover,
+.al-topnav > a[aria-current='page'],
+.al-dropdown > summary:hover,
+.al-dropdown[open] > summary {
+	color: var(--sl-color-accent);
+}
+
+/* Dropdown: text with a small caret; a plain panel with one entry per line
+   (as in spec.matrix.org's "All Versions" menu). */
+.al-dropdown {
+	position: relative;
+	display: flex;
+	align-items: center;
+	line-height: 1;
+}
+.al-topnav > a {
+	line-height: 1;
+}
+.al-dropdown > summary {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	cursor: pointer;
+	list-style: none;
+	user-select: none;
+}
+.al-dropdown > summary::-webkit-details-marker {
+	display: none;
+}
+.al-caret {
+	transition: transform 0.15s ease;
+}
+.al-dropdown[open] .al-caret {
+	transform: rotate(180deg);
+}
+.al-menu {
+	position: absolute;
+	inset-inline-end: 0;
+	top: calc(100% + 0.6rem);
+	z-index: 100;
+	min-width: 11rem;
+	margin: 0;
+	padding: 0.35rem 0;
+	list-style: none;
+	background: var(--al-surface-raised);
+	border: 1px solid var(--al-border);
+	border-radius: 4px;
+	box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+.al-menu a,
+.al-menu button {
+	display: block;
+	width: 100%;
+	padding: 0.35rem 1rem;
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	text-align: start;
+	color: var(--sl-color-gray-1);
+	text-decoration: none;
+	white-space: nowrap;
+	background: none;
+	border: 0;
+	cursor: pointer;
+}
+.al-menu a:hover,
+.al-menu button:hover,
+.al-menu a:focus-visible,
+.al-menu button:focus-visible {
+	background: var(--al-surface-elevated);
+	color: var(--sl-color-white);
+}
+.al-menu [aria-current='true'] {
+	font-weight: 700;
+	color: var(--sl-color-accent);
+}
+.al-menu [aria-current='true']::before {
+	content: '› ';
+}
+
+/* In the mobile menu footer the menus open upwards. */
+.mobile-preferences .al-menu {
+	top: auto;
+	bottom: calc(100% + 0.6rem);
+	inset-inline-end: auto;
+	inset-inline-start: 0;
+}
+.mobile-preferences .al-version-menu .al-menu,
+.mobile-preferences .al-lang-menu .al-menu {
+	inset-inline-start: auto;
+	inset-inline-end: 0;
+}
+.mobile-preferences {
+	flex-wrap: wrap;
+	row-gap: 0.75rem;
+	column-gap: 1.25rem;
+	align-items: center;
+}
+.mobile-preferences .al-topnav {
+	flex-wrap: wrap;
+	row-gap: 0.75rem;
+}
+
+/* Pages without a sidebar (home, ecosystem) have no mobile menu: on small
+   screens the top menu goes on a second row of the header. Pages with a
+   sidebar show it in the mobile menu instead. */
+@media (max-width: 49.99rem) {
+	html:not(:has(sl-sidebar-pane)) {
+		--sl-nav-height: 6.25rem;
+	}
+	html:not(:has(sl-sidebar-pane)) div.header {
+		flex-wrap: wrap;
+		align-content: center;
+		row-gap: 0.6rem;
+	}
+	html:not(:has(sl-sidebar-pane)) .header .right-group {
+		display: flex !important;
+		order: 3;
+		flex-basis: 100%;
+	}
+	html:not(:has(sl-sidebar-pane)) .header .right-group > :not(.social-icons),
+	html:not(:has(sl-sidebar-pane)) .header .social-icons > a {
+		display: none !important;
+	}
+	html:not(:has(sl-sidebar-pane)) .header .social-icons::after {
+		display: none;
+	}
+	.header .al-topnav {
+		gap: 1rem;
+		margin: 0;
+	}
+}
+
+/* ---------- Sidebar ---------- */
+
+/* Group labels as mono eyebrows. */
+.sidebar-content .group-label .large {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--sl-color-gray-2);
+}
+/* Current page: amber marker instead of a filled block. */
+.sidebar-content a[aria-current='page'] {
+	background: var(--sl-color-accent-low) !important;
+	color: var(--sl-color-white) !important;
+	box-shadow: inset 2px 0 0 var(--sl-color-accent);
+	border-radius: 0 3px 3px 0;
+}
+:root[dir='rtl'] .sidebar-content a[aria-current='page'] {
+	box-shadow: inset -2px 0 0 var(--sl-color-accent);
+}
+
+/* ---------- Shared bits ---------- */
+
+/* Mono eyebrow above a heading ("FOUR FOUNDATIONAL PRINCIPLES"). */
+.al-eyebrow {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: var(--sl-color-accent);
+}
+
+/* Raised card used by the principles and the catalogue. */
+.al-card {
+	padding: 1.25rem 1.5rem;
+	background: var(--al-surface-raised);
+	border: 1px solid var(--al-border);
+	border-radius: 4px;
+}
+
+/* ---------- Home page (splash) ---------- */
+
+/* Clip the full-bleed bands horizontally. */
+html:has(.al-home) body {
+	overflow-x: clip;
+}
+
+.hero {
+	grid-template-columns: 100% !important;
+	text-align: center;
+	margin-inline: calc(50% - 50vw);
+	margin-top: -1.5rem;
+	padding: clamp(4rem, 14vmin, 9rem) var(--sl-content-pad-x) !important;
+	background: radial-gradient(ellipse 60% 70% at 50% 0%, color-mix(in srgb, var(--sl-color-accent) 9%, transparent), transparent 70%);
+	border-bottom: 1px solid var(--al-border);
+}
+.hero .stack {
+	text-align: center !important;
+	align-items: center;
+}
+.hero .copy {
+	align-items: center !important;
+}
+.hero .copy > * {
+	max-width: 24ch;
+}
+.hero [data-page-title] {
+	font-size: clamp(2.5rem, 1.5rem + 4vw, 4.25rem);
+	line-height: 1.05;
+}
+.hero .tagline {
+	max-width: 60ch !important;
+	color: var(--sl-color-gray-2);
+}
+.hero .actions {
+	justify-content: center !important;
+}
+
+.sl-container > .al-home {
+	margin-top: 0;
+}
+.al-home {
+	--al-bleed: calc(50% - 50vw);
+	--al-inner: max(var(--sl-content-pad-x), calc(50vw - 36rem));
+}
+.al-home h2 {
+	border: none !important;
+	padding: 0 !important;
+	font-size: clamp(1.85rem, 1.3rem + 1.6vw, 2.6rem);
+}
+.al-home section {
+	margin-top: 0 !important;
+}
+
+/* Pillars */
+.al-pillars {
+	padding-block: 3.5rem;
+	max-width: 72rem;
+	margin-inline: auto;
+}
+.al-pillars .al-eyebrow {
+	text-align: center;
+}
+.al-grid {
+	display: grid;
+	gap: 1rem;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	margin-top: 1.5rem;
+}
+.sl-markdown-content a.al-pillar {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 1.25rem 1.5rem;
+	background: var(--al-surface-raised);
+	border: 1px solid var(--al-border);
+	border-radius: 4px;
+	color: var(--sl-color-gray-2);
+	text-decoration: none;
+	transition: border-color 0.15s ease;
+}
+.sl-markdown-content a.al-pillar:hover {
+	border-color: var(--sl-color-accent);
+	color: var(--sl-color-gray-2);
+}
+.al-pillar strong {
+	font-family: var(--al-font-serif);
+	font-weight: 500;
+	font-size: var(--sl-text-2xl);
+	color: var(--sl-color-white);
+}
+.al-num {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	color: var(--sl-color-accent);
+}
+
+/* Full-bleed alternating bands */
+.al-band {
+	display: grid;
+	grid-template-columns: 1fr;
+	gap: 2rem;
+	align-items: center;
+	margin-inline: var(--al-bleed);
+	padding: 4rem var(--al-inner);
+	border-top: 1px solid var(--al-border);
+}
+.al-band-alt {
+	background: var(--al-surface-raised);
+}
+.al-band-text p {
+	font-size: var(--sl-text-lg);
+	max-width: 60ch;
+	color: var(--sl-color-gray-2);
+}
+.al-band-art {
+	display: none;
+	justify-self: center;
+	place-items: center;
+	width: 10rem;
+	aspect-ratio: 1;
+	border: 1px solid var(--al-border);
+	border-radius: 4px;
+	color: var(--sl-color-accent);
+	background: var(--al-surface-base);
+}
+@media (min-width: 50rem) {
+	.al-band {
+		grid-template-columns: 3fr 1fr;
+	}
+	.al-band-alt {
+		grid-template-columns: 1fr 3fr;
+	}
+	.al-band-alt .al-band-art {
+		order: -1;
+	}
+	.al-band-art {
+		display: grid;
+	}
+}
+
+/* Closing call to action */
+.al-cta {
+	margin-inline: var(--al-bleed);
+	padding: 4rem var(--al-inner);
+	text-align: center;
+	background: var(--al-surface-raised);
+	border-top: 1px solid var(--al-border);
+}
+.al-cta p {
+	max-width: 60ch;
+	margin-inline: auto;
+	color: var(--sl-color-gray-2);
+}
+.al-cta-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+	justify-content: center;
+	margin-top: 1.5rem;
+}
+
+/* ---------- Ecosystem catalogue ---------- */
+
+.al-eco {
+	max-width: 72rem;
+	margin-inline: auto;
+}
+.al-empty {
+	padding: 1.25rem 1.5rem;
+	border: 1px dashed var(--sl-color-gray-4);
+	border-radius: 4px;
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
+}
+.al-catalogue {
+	display: grid;
+	gap: 1rem;
+	grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+}
+.al-impl {
+	padding: 1.25rem 1.5rem;
+	background: var(--al-surface-raised);
+	border: 1px solid var(--al-border);
+	border-radius: 4px;
+}
+.al-impl header {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+.al-impl h3 {
+	margin: 0;
+	font-size: var(--sl-text-2xl);
+}
+.al-impl dl > *,
+.al-impl header > * {
+	margin-top: 0 !important;
+}
+.al-badge {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	padding: 0.1rem 0.5rem;
+	border: 1px solid var(--sl-color-gray-4);
+	border-radius: 3px;
+	color: var(--sl-color-gray-2);
+}
+.al-badge.certified {
+	border-color: var(--sl-color-accent);
+	color: var(--sl-color-accent);
+}
+.al-impl dl {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0.2rem 1rem;
+	font-size: var(--sl-text-sm);
+}
+.al-impl dt {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--sl-color-gray-3);
+}
+.al-impl dd {
+	margin: 0;
+}
+.al-impl-links {
+	display: flex;
+	gap: 1rem;
+}
+
+/* Home band icons: drawn line icons in the accent colour. */
+.al-home-icon {
+	width: 5.5rem;
+	height: 5.5rem;
+}
+/* Same colours as the kinds of resource in the diagrams (conventions §8). */
+.al-home-icon[data-kind='node'] { color: var(--al-kind-network); }
+.al-home-icon[data-kind='wallet'] { color: var(--al-kind-wallet); }
+.al-home-icon[data-kind='credential'] { color: var(--al-kind-entity); }
+
+/* ---------- Site footer ---------- */
+.al-footer {
+	display: grid;
+	gap: 2rem;
+	grid-template-columns: 1fr;
+	margin-top: 3rem;
+	padding: 2.5rem 0 1rem;
+	border-top: 1px solid var(--al-border);
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-2);
+}
+@media (min-width: 50rem) {
+	.al-footer {
+		grid-template-columns: 2fr 1fr 1fr 1fr;
+	}
+}
+/* On pages without a sidebar the footer spans the page width. */
+html:not(:has(sl-sidebar-pane)) .al-footer {
+	max-width: 72rem;
+	margin-inline: auto;
+}
+.al-footer p {
+	margin: 0;
+}
+.al-footer-brand p {
+	margin-top: 0.75rem;
+	max-width: 40ch;
+}
+.al-footer-name {
+	font-family: var(--al-font-mono);
+	font-weight: 600;
+	color: var(--sl-color-white);
+	text-decoration: none;
+}
+.al-footer-name::after {
+	content: '▌';
+	margin-inline-start: 0.1em;
+	color: var(--sl-color-accent);
+}
+.al-footer-head {
+	margin-bottom: 0.75rem !important;
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	color: var(--sl-color-accent);
+}
+.al-footer ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 0.4rem;
+}
+.al-footer a {
+	color: var(--sl-color-gray-2);
+	text-decoration: none;
+}
+.al-footer a:hover {
+	color: var(--sl-color-accent);
+}
+.al-footer-version {
+	font-family: var(--al-font-mono);
+	font-size: var(--sl-text-xs);
+}
+.al-footer-version a {
+	color: var(--sl-color-white);
+}
+
+/* Short dropdown labels in the narrow mobile header. */
+.al-short {
+	display: none;
+}
+@media (max-width: 30rem) {
+	.header .al-long {
+		display: none;
+	}
+	.header .al-short {
+		display: inline;
+	}
+}
+/* Badges in the home icons cover the lines behind them. */
+.al-home-icon .al-badge-bg {
+	fill: var(--al-surface-base);
+}
+
+/* ---------- Logo ---------- */
+.al-logo {
+	color: var(--sl-color-accent);
+	flex-shrink: 0;
+}
+.al-title {
+	align-items: center;
+}
+.al-title-logo {
+	display: flex;
+	align-items: center;
+}
+.al-footer-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+/* ---------- Diagrams (Mermaid, drawn by src/components/Mermaid.astro) ---------- */
+.sl-markdown-content .al-diagram {
+	margin: 1.5rem 0;
+	padding: 1.25rem 1rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.5rem;
+	background: var(--al-surface-raised);
+	position: relative;
+}
+.al-diagram pre.al-mermaid {
+	overflow-x: auto;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	text-align: center;
+	white-space: pre;
+	font-size: 0.75rem;
+	color: var(--sl-color-gray-3);
+}
+.al-diagram pre.al-mermaid[data-drawn] { white-space: normal; }
+.al-diagram pre.al-mermaid svg { max-width: 100%; height: auto; }
+/* "Expand" button and full-size dialog for diagrams wider than the column. */
+.al-diagram .al-diagram-expand,
+.al-diagram-dialog .al-diagram-close {
+	font-family: var(--al-font-mono, ui-monospace, monospace);
+	font-size: 0.75rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--sl-color-accent-high);
+	background: var(--al-surface-base);
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.25rem;
+	padding: 0.25rem 0.6rem;
+	cursor: pointer;
+}
+.al-diagram .al-diagram-expand { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1; }
+.al-diagram .al-diagram-expand:hover,
+.al-diagram-dialog .al-diagram-close:hover { border-color: var(--sl-color-accent); }
+.al-diagram-dialog {
+	width: 96vw;
+	height: 94vh;
+	max-width: none;
+	max-height: none;
+	padding: 2.75rem 1rem 1rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.5rem;
+	background: var(--al-surface-raised);
+	color: var(--sl-color-white);
+}
+.al-diagram-dialog::backdrop { background: rgb(0 0 0 / 0.7); }
+.al-diagram-dialog .al-diagram-close { position: absolute; top: 0.6rem; right: 0.75rem; }
+.al-diagram-dialog .al-diagram-full { width: 100%; height: 100%; overflow: auto; text-align: center; }
+.al-diagram-dialog .al-diagram-full svg { height: auto; }
+/* Legend of the kinds of resource a diagram shows, built by Mermaid.astro. */
+.al-diagram .al-diagram-legend {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.4rem 1.25rem;
+	margin: 1rem 0 0;
+	padding: 0.6rem 0 0;
+	border-top: 1px dashed var(--sl-color-hairline);
+	list-style: none;
+	font-family: var(--al-font-mono, ui-monospace, monospace);
+	font-size: 0.75rem;
+	color: var(--sl-color-gray-2);
+}
+.al-diagram .al-diagram-legend li { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; }
+.al-diagram .al-diagram-legend li > span { color: var(--sl-color-gray-2); }
+.al-diagram .al-diagram-legend .al-kind-icon { flex: none; }
+.al-diagram .al-diagram-legend .al-kind-swatch { width: 22px; height: 15px; flex: none; overflow: visible; margin-left: -0.2rem; }
+.al-diagram .al-diagram-legend .al-kind-swatch * { fill: color-mix(in srgb, currentColor 16%, transparent); stroke: currentColor; stroke-width: 1.5; }
+.al-diagram .al-diagram-legend .al-kind-swatch .al-line { fill: none; }
+.al-diagram figcaption {
+	margin-top: 0.75rem;
+	font-family: var(--al-font-mono, ui-monospace, monospace);
+	font-size: 0.75rem;
+	color: var(--sl-color-gray-3);
+	text-align: center;
+}
+/* Groups (subgraphs) stay neutral, so that colour always means a kind of resource. */
+.al-diagram pre.al-mermaid .cluster rect { stroke: var(--sl-color-gray-4) !important; fill: var(--al-surface-base) !important; }
+/* Icon badge of a resource (Mermaid.astro). Mermaid's own node rules are overridden. */
+:is(.al-diagram, .al-diagram-dialog) svg .al-kind-badge > circle {
+	fill: var(--al-surface-base) !important;
+	stroke: currentColor !important;
+	stroke-width: 1.5px !important;
+	stroke-dasharray: none !important;
+}
+:is(.al-diagram, .al-diagram-dialog) svg .al-kind-badge > g,
+:is(.al-diagram, .al-diagram-dialog) svg .al-kind-badge > g * {
+	fill: none !important;
+	stroke: currentColor !important;
+	stroke-width: 2px !important;
+	stroke-dasharray: none !important;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}

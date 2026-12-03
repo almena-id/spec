@@ -1,0 +1,65 @@
+---
+// Starlight's footer (pagination on doc pages) followed by the site footer.
+import Default from '@astrojs/starlight/components/Footer.astro';
+import Mermaid from './Mermaid.astro';
+import { latest } from '../versions.mjs';
+import AlmenaLogo from './AlmenaLogo.astro';
+
+const es = Astro.locals.starlightRoute.locale === 'es';
+const p = es ? '/es' : '';
+const t = es
+	? {
+			tagline: 'La especificación abierta de Almena: identidad descentralizada sin copiar los datos de nadie.',
+			spec: 'Especificación',
+			read: 'Leer la especificación',
+			principles: 'Principios',
+			glossary: 'Glosario',
+			conventions: 'Convenciones',
+			project: 'Proyecto',
+			ecosystem: 'Ecosistema',
+			repo: 'Repositorio en GitHub',
+			version: 'Versión actual',
+		}
+	: {
+			tagline: "The open specification of Almena: decentralized identity without copying anyone's data.",
+			spec: 'Specification',
+			read: 'Read the specification',
+			principles: 'Principles',
+			glossary: 'Glossary',
+			conventions: 'Conventions',
+			project: 'Project',
+			ecosystem: 'Ecosystem',
+			repo: 'GitHub repository',
+			version: 'Current version',
+		};
+const v = `${p}/v${latest}`;
+---
+
+<Default />
+<Mermaid />
+<div class="al-footer">
+	<div class="al-footer-brand">
+		<a href={`${p}/`} class="al-footer-name"><AlmenaLogo size="1.4em" /> Almena Network</a>
+		<p>{t.tagline}</p>
+	</div>
+	<nav aria-label={t.spec}>
+		<p class="al-footer-head">{t.spec}</p>
+		<ul>
+			<li><a href={`${p}/latest/`}>{t.read}</a></li>
+			<li><a href={`${v}/framework/principles/`}>{t.principles}</a></li>
+			<li><a href={`${v}/framework/glossary/`}>{t.glossary}</a></li>
+			<li><a href={`${v}/conventions/`}>{t.conventions}</a></li>
+		</ul>
+	</nav>
+	<nav aria-label={t.project}>
+		<p class="al-footer-head">{t.project}</p>
+		<ul>
+			<li><a href={`${p}/ecosystem/`}>{t.ecosystem}</a></li>
+			<li><a href="https://github.com/almena-id/spec">{t.repo}</a></li>
+		</ul>
+	</nav>
+	<div>
+		<p class="al-footer-head">{t.version}</p>
+		<p class="al-footer-version"><a href={`${v}/`}>v{latest}</a> · latest</p>
+	</div>
+</div>

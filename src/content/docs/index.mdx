@@ -1,0 +1,84 @@
+---
+title: Almena Network
+description: The open specification of Almena, a decentralized, open-source identity platform.
+template: splash
+hero:
+  title: An open network for identity, without copying your data
+  tagline: Almena Network is an open specification for proving who you are and what you hold with verifiable credentials. Anyone can run a node or build a wallet, and your data stays with you.
+  actions:
+    - text: Read the specification
+      link: /latest/
+      icon: right-arrow
+    - text: Why Almena
+      link: /latest/framework/vision/
+      variant: minimal
+---
+
+import { LinkButton } from '@astrojs/starlight/components';
+import HomeIcon from '../../components/HomeIcon.astro';
+
+<div class="al-home">
+
+<section class="al-pillars">
+  <p class="al-eyebrow">Four foundational principles</p>
+  <div class="al-grid al-grid-4">
+    <a class="al-pillar" href="/latest/framework/principles/#f1-traceability">
+      <span class="al-num">F1</span>
+      <strong>Traceability</strong>
+      <span>Relevant operations are recorded on the network, so they can be proven later.</span>
+    </a>
+    <a class="al-pillar" href="/latest/framework/principles/#f2-anonymity">
+      <span class="al-num">F2</span>
+      <strong>Anonymity</strong>
+      <span>Nobody outside a relationship can link data to the person: a different identifier in each one.</span>
+    </a>
+    <a class="al-pillar" href="/latest/framework/principles/#f3-security-and-non-replication-of-data">
+      <span class="al-num">F3</span>
+      <strong>No replication</strong>
+      <span>Each participant keeps their own data. The network stores no personal data.</span>
+    </a>
+    <a class="al-pillar" href="/latest/framework/principles/#f4-verify-without-exposing">
+      <span class="al-num">F4</span>
+      <strong>Verify without exposing</strong>
+      <span>Prove you are of age without giving your date of birth.</span>
+    </a>
+  </div>
+</section>
+
+<section class="al-band">
+  <div class="al-band-text">
+    <h2>Build a node</h2>
+    <p>Nodes hold the network, with no central authority. Anyone can run one and contribute storage, bandwidth and availability, or offer a mailbox, archive, push or relay service.</p>
+    <LinkButton href="/latest/node/" icon="right-arrow">Node specification</LinkButton>
+  </div>
+  <div class="al-band-art" aria-hidden="true"><HomeIcon name="node" /></div>
+</section>
+
+<section class="al-band al-band-alt">
+  <div class="al-band-text">
+    <h2>Build a wallet</h2>
+    <p>The wallet is how a person signs, sends messages and keeps the credentials that entities give them. Building one only needs the framework, the interface, the protocols and the client specification.</p>
+    <LinkButton href="/latest/client/" icon="right-arrow">Client specification</LinkButton>
+  </div>
+  <div class="al-band-art" aria-hidden="true"><HomeIcon name="wallet" /></div>
+</section>
+
+<section class="al-band">
+  <div class="al-band-text">
+    <h2>Issue and verify credentials</h2>
+    <p>Entities relate to people through private, one-to-one relationships. The protocols define the messages they exchange: credential exchange, authorization tokens and record receipts.</p>
+    <LinkButton href="/latest/protocols/" icon="right-arrow">Protocols</LinkButton>
+  </div>
+  <div class="al-band-art" aria-hidden="true"><HomeIcon name="credential" /></div>
+</section>
+
+<section class="al-cta">
+  <h2>An open specification</h2>
+  <p>Anyone can build a compatible node or wallet, in any language, without asking for permission. The specification is developed in the open.</p>
+  <div class="al-cta-actions">
+    <LinkButton href="https://github.com/almena-id/spec" icon="github">Browse on GitHub</LinkButton>
+    <LinkButton href="/latest/conventions/" variant="secondary">How it is written</LinkButton>
+  </div>
+</section>
+
+</div>

@@ -1,0 +1,15 @@
+---
+// Language menu in the same style as the version menu.
+import Dropdown from './Dropdown.astro';
+
+const es = Astro.locals.starlightRoute.locale === 'es';
+// On the 404 page there is no equivalent page: go to each home page.
+const path = /^\/(es\/)?404/.test(Astro.url.pathname) ? '/' : Astro.url.pathname;
+const base = es && path !== '/' ? path.replace(/^\/es(\/|$)/, '/') : path;
+const items = [
+	{ label: 'English', href: base, current: !es },
+	{ label: 'Español', href: base === '/' ? '/es/' : `/es${base}`, current: es },
+];
+---
+
+<Dropdown class="al-lang-menu" label={es ? 'Español' : 'English'} ariaLabel={es ? 'Idioma' : 'Language'} items={items} />

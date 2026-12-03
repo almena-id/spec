@@ -1,0 +1,20 @@
+---
+// Almena logo: three nodes joined in an "A". Drawn in currentColor.
+interface Props {
+	size?: string;
+}
+const { size = '1.6em' } = Astro.props;
+---
+
+<svg class="al-logo" viewBox="0 0 1024 1024" width={size} height={size} aria-hidden="true">
+	<g stroke="currentColor" stroke-width="34" stroke-linecap="round" fill="none">
+		<line x1="512" y1="206" x2="205" y2="817" />
+		<line x1="512" y1="206" x2="817" y2="817" />
+		<line x1="205" y1="817" x2="652" y2="520" />
+	</g>
+	<g fill="currentColor">
+		<circle cx="512" cy="206" r="105" />
+		<circle cx="205" cy="817" r="105" />
+		<circle cx="817" cy="817" r="105" />
+	</g>
+</svg>

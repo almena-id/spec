@@ -1,0 +1,84 @@
+---
+title: Almena Network
+description: La especificación abierta de Almena, una plataforma de identidad descentralizada y de código abierto.
+template: splash
+hero:
+  title: Una red abierta para la identidad, sin copiar tus datos
+  tagline: Almena Network es una especificación abierta para demostrar quién eres y lo que tienes con credenciales verificables. Cualquiera puede montar un nodo o crear una wallet, y tus datos se quedan contigo.
+  actions:
+    - text: Leer la especificación
+      link: /es/latest/
+      icon: right-arrow
+    - text: Por qué Almena
+      link: /es/latest/framework/vision/
+      variant: minimal
+---
+
+import { LinkButton } from '@astrojs/starlight/components';
+import HomeIcon from '../../../components/HomeIcon.astro';
+
+<div class="al-home">
+
+<section class="al-pillars">
+  <p class="al-eyebrow">Cuatro principios fundacionales</p>
+  <div class="al-grid al-grid-4">
+    <a class="al-pillar" href="/es/latest/framework/principles/#f1-trazabilidad">
+      <span class="al-num">F1</span>
+      <strong>Trazabilidad</strong>
+      <span>Las operaciones relevantes quedan registradas en la red, para poder demostrarlas después.</span>
+    </a>
+    <a class="al-pillar" href="/es/latest/framework/principles/#f2-anonimato">
+      <span class="al-num">F2</span>
+      <strong>Anonimato</strong>
+      <span>Nadie fuera de una relación puede vincular los datos a la persona: un identificador distinto en cada una.</span>
+    </a>
+    <a class="al-pillar" href="/es/latest/framework/principles/#f3-seguridad-y-no-replicación-de-datos">
+      <span class="al-num">F3</span>
+      <strong>Sin réplicas</strong>
+      <span>Cada participante guarda sus propios datos. La red no almacena datos personales.</span>
+    </a>
+    <a class="al-pillar" href="/es/latest/framework/principles/#f4-verificar-sin-exponer">
+      <span class="al-num">F4</span>
+      <strong>Verificar sin exponer</strong>
+      <span>Demuestra que eres mayor de edad sin dar tu fecha de nacimiento.</span>
+    </a>
+  </div>
+</section>
+
+<section class="al-band">
+  <div class="al-band-text">
+    <h2>Construye un nodo</h2>
+    <p>Los nodos sostienen la red, sin autoridad central. Cualquiera puede operar uno y aportar almacenamiento, ancho de banda y disponibilidad, u ofrecer un servicio de buzón, archivo, push o relé.</p>
+    <LinkButton href="/es/latest/node/" icon="right-arrow">Especificación del nodo</LinkButton>
+  </div>
+  <div class="al-band-art" aria-hidden="true"><HomeIcon name="node" /></div>
+</section>
+
+<section class="al-band al-band-alt">
+  <div class="al-band-text">
+    <h2>Construye una wallet</h2>
+    <p>La wallet es la forma en que una persona firma, envía mensajes y guarda las credenciales que le dan las entidades. Para construirla basta con el marco, la interfaz, los protocolos y la especificación del cliente.</p>
+    <LinkButton href="/es/latest/client/" icon="right-arrow">Especificación del cliente</LinkButton>
+  </div>
+  <div class="al-band-art" aria-hidden="true"><HomeIcon name="wallet" /></div>
+</section>
+
+<section class="al-band">
+  <div class="al-band-text">
+    <h2>Emite y verifica credenciales</h2>
+    <p>Las entidades se relacionan con las personas mediante relaciones privadas, uno a uno. Los protocolos definen los mensajes que intercambian: intercambio de credenciales, tokens de autorización y recibos de registro.</p>
+    <LinkButton href="/es/latest/protocols/" icon="right-arrow">Protocolos</LinkButton>
+  </div>
+  <div class="al-band-art" aria-hidden="true"><HomeIcon name="credential" /></div>
+</section>
+
+<section class="al-cta">
+  <h2>Una especificación abierta</h2>
+  <p>Cualquiera puede construir un nodo o una wallet compatibles, en cualquier lenguaje, sin pedir permiso. La especificación se desarrolla en abierto.</p>
+  <div class="al-cta-actions">
+    <LinkButton href="https://github.com/almena-id/spec" icon="github">Ver en GitHub</LinkButton>
+    <LinkButton href="/es/latest/conventions/" variant="secondary">Cómo se escribe</LinkButton>
+  </div>
+</section>
+
+</div>

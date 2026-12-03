@@ -1,0 +1,29 @@
+---
+title: Ecosystem
+description: Catalogue of node and client implementations of Almena Network.
+template: splash
+---
+
+import Catalogue from '../../components/Catalogue.astro';
+
+<div class="al-eco">
+
+Almena Network is a specification, not a product: anyone can build a node or a client that follows it. This catalogue lists the known implementations. Being listed is not an endorsement. **Certified** means the implementation holds a conformance credential issued by Almena Trust after passing the conformance suite ([conformance](/latest/framework/conformance/)); **self-declared** means its developer states that it follows the specification.
+
+## Nodes
+
+Software that holds the network and offers its services ([node specification](/latest/node/)).
+
+<Catalogue kind="node" lang="en" />
+
+## Clients
+
+Wallets and other clients that let people and entities use the network ([client specification](/latest/client/)).
+
+<Catalogue kind="client" lang="en" />
+
+## Add your implementation
+
+Open a pull request in the [specification repository](https://github.com/almena-id/spec) that adds a file to `src/content/implementations/`, copying `_template.yaml`. It asks for the name, whether it is a node or a client, a short description, who maintains it, platforms, the version of the specification it implements, its license, its repository and its conformance status.
+
+</div>

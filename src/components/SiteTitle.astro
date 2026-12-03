@@ -1,0 +1,14 @@
+---
+// Site title followed by the version being read ("— version v2026-12-beta"),
+// as on spec.matrix.org.
+import Default from '@astrojs/starlight/components/SiteTitle.astro';
+import AlmenaLogo from './AlmenaLogo.astro';
+const es = Astro.locals.starlightRoute.locale === 'es';
+const match = Astro.url.pathname.match(/\/v(\d{4}-\d{2}(?:-beta)?)\//);
+---
+
+<div class="al-title">
+	<a href={es ? '/es/' : '/'} class="al-title-logo" aria-hidden="true" tabindex="-1"><AlmenaLogo /></a>
+	<Default />
+	{match && <span class="al-title-version">— {es ? 'versión' : 'version'} v{match[1]}</span>}
+</div>

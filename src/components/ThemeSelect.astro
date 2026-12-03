@@ -1,0 +1,55 @@
+---
+// Theme menu (auto / dark / light) in the same style as the version menu.
+// Keeps Starlight's storage key, so the choice survives page loads.
+import Dropdown from './Dropdown.astro';
+
+const es = Astro.locals.starlightRoute.locale === 'es';
+const labels = es ? { auto: 'Automático', dark: 'Oscuro', light: 'Claro' } : { auto: 'Auto', dark: 'Dark', light: 'Light' };
+const items = (['auto', 'dark', 'light'] as const).map((t) => ({ label: labels[t], data: { 'theme-value': t } }));
+---
+
+<al-theme-menu data-labels={JSON.stringify(labels)}>
+	<Dropdown class="al-theme-menu" label={labels.auto} ariaLabel={es ? 'Tema' : 'Theme'} items={items} />
+</al-theme-menu>
+
+<script>
+	type Theme = 'auto' | 'dark' | 'light';
+	const storageKey = 'starlight-theme';
+	const load = (): Theme => {
+		const t = typeof localStorage !== 'undefined' && localStorage.getItem(storageKey);
+		return t === 'dark' || t === 'light' ? t : 'auto';
+	};
+	const preferred = () => (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+
+	function apply(theme: Theme) {
+		document.documentElement.dataset.theme = theme === 'auto' ? preferred() : theme;
+		localStorage.setItem(storageKey, theme === 'auto' ? '' : theme);
+		document.querySelectorAll<HTMLElement>('al-theme-menu').forEach((menu) => {
+			const labels = JSON.parse(menu.dataset.labels || '{}');
+			const span = menu.querySelector('summary span');
+			if (span) span.textContent = labels[theme];
+			menu.querySelectorAll<HTMLElement>('[data-theme-value]').forEach((b) => {
+				if (b.dataset.themeValue === theme) b.setAttribute('aria-current', 'true');
+				else b.removeAttribute('aria-current');
+			});
+		});
+	}
+
+	matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+		if (load() === 'auto') apply('auto');
+	});
+
+	class AlThemeMenu extends HTMLElement {
+		constructor() {
+			super();
+			apply(load());
+			this.querySelectorAll<HTMLElement>('[data-theme-value]').forEach((b) =>
+				b.addEventListener('click', () => {
+					apply(b.dataset.themeValue as Theme);
+					b.closest('details')?.removeAttribute('open');
+				}),
+			);
+		}
+	}
+	customElements.define('al-theme-menu', AlThemeMenu);
+</script>

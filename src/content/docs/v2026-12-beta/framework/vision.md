@@ -50,7 +50,7 @@ Almena is a **decentralized**, **open-source** platform. In its first stage it i
 
 The network is formed by *nodes*, which contribute resources and provide services, without a central authority. Persons access the network through *wallets*, and entities are managed from the *entity console*; both are Almena's *clients*.
 
-Almena is defined by its **specifications**, named **Almena Network**, not by a particular implementation. No implementation has any privilege over others. Anyone can build a node or a wallet, in the language and technology they prefer, and it will be part of Almena if it meets these specifications.
+Almena is defined by its **specifications**, named **Almena ID**, not by a particular implementation. No implementation has any privilege over others. Anyone can build a node or a wallet, in the language and technology they prefer, and it will be part of Almena if it meets these specifications.
 
 ## 2. What problem it solves
 

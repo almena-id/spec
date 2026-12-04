@@ -1,5 +1,5 @@
 ---
-title: "Almena Network"
+title: "Almena ID"
 sidebar:
   order: 0
   label: "Introduction"
@@ -7,7 +7,7 @@ sidebar:
 
 Almena is a decentralized, open-source platform, initially for identity, that allows data to be exchanged through verifiable credentials without it being replicated in third parties' systems. Its purpose is for its members to work by exchanging as little data as possible, or by making it visible and usable only by whoever is authorized. Its foundational principles are traceability, anonymity, security and verifying without exposing the data.
 
-This repository contains **only its specifications**, called **Almena Network**, which form Almena's public standard: there is no code. Implementations are developed in separate projects. The goal of the specifications is that anyone can build a compatible component (a node, a wallet or an entity console) by reading these documents alone.
+Its specifications, called **Almena ID**, form Almena's public standard and contain no code. Implementations are developed separately. The goal of the specifications is that anyone can build a compatible component (a node, a wallet or an entity console) by reading these documents alone.
 
 > Status: v2026-12-beta proposal: complete and open for review; numeric values are provisional until the performance tests.
 

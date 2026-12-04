@@ -49,7 +49,7 @@ Una entidad que actúa como **holder** usa su did:keri público, porque las enti
 | **Clave de cifrado del mediador** *(solo Mediator Node)* | 1 clave híbrida (ML-KEM-768 + P-256) | Recibir los mensajes DIDComm de reenvío (*forward*) que se le envían para entregar en los buzones. No permite leer su contenido. | Igual que la de identidad. | Sí. | Se rota; los mensajes pendientes cifrados con la anterior se pierden. |
 | **Clave TLS** *(si tiene dominio propio)* | 1 por dominio | Acceso público de lectura por HTTPS. | Software, en el nodo. | Sí, según su certificado. | Se emite otro certificado. No afecta a la identidad del nodo. |
 | **Claves de transporte entre nodos** | Efímeras | Cifrado de extremo a extremo entre nodos, también a través de un Relay Node. Acuerdo de claves híbrido recomendado; obligatorio entre nodos de la misma entidad. | Memoria. | Por sesión. | No aplica. |
-| **Credenciales del servicio de push** *(solo Push Node)* | 1 por publicador y plataforma | Enviar avisos. Son del publicador de la wallet, no de Almena Network. | Secreto en tiempo de ejecución. | Según el proveedor. | El módulo de push se desactiva; el nodo sigue funcionando. |
+| **Credenciales del servicio de push** *(solo Push Node)* | 1 por publicador y plataforma | Enviar avisos. Son del publicador de la wallet, no de Almena ID. | Secreto en tiempo de ejecución. | Según el proveedor. | El módulo de push se desactiva; el nodo sigue funcionando. |
 
 ## 4. Almena Trust
 

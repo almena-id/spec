@@ -50,7 +50,7 @@ Almena es una plataforma **descentralizada** y de **código abierto**. En su pri
 
 La red la forman los *nodos*, que aportan recursos y prestan servicios, sin una autoridad central. Las personas acceden a la red mediante *wallets*, y las entidades se gestionan desde la *consola de entidad*; ambas son los *clientes* de Almena.
 
-Almena se define por sus **especificaciones**, que llevan el nombre de **Almena Network**, no por una implementación concreta. Ninguna implementación tiene privilegios frente a otras. Cualquiera puede construir un nodo o una wallet, en el lenguaje y la tecnología que prefiera, y será parte de Almena si cumple estas especificaciones.
+Almena se define por sus **especificaciones**, que llevan el nombre de **Almena ID**, no por una implementación concreta. Ninguna implementación tiene privilegios frente a otras. Cualquiera puede construir un nodo o una wallet, en el lenguaje y la tecnología que prefiera, y será parte de Almena si cumple estas especificaciones.
 
 ## 2. Qué problema resuelve
 

@@ -1,4 +1,4 @@
-// Published versions of the Almena Network specification, newest first.
+// Published versions of the Almena ID specification, newest first.
 // Format: vYYYY-MM (year and month of publication; not every month has one), with
 // the suffix -beta while the version is still a draft open to changes (vYYYY-MM-beta).
 // Each version is a folder: src/content/docs/v<id>/ (English) and

@@ -49,7 +49,7 @@ An entity acting as a **holder** uses its public did:keri, because entities do n
 | **Mediator encryption key** *(Mediator Node only)* | 1 hybrid key (ML-KEM-768 + P-256) | Receiving the DIDComm forwarding messages (*forward*) sent to it for delivery into mailboxes. It does not allow reading their content. | Same as the identity key. | Yes. | It is rotated; pending messages encrypted with the previous one are lost. |
 | **TLS key** *(if it has its own domain)* | 1 per domain | Public read access over HTTPS. | Software, on the node. | Yes, according to its certificate. | Another certificate is issued. It does not affect the node's identity. |
 | **Transport keys between nodes** | Ephemeral | End-to-end encryption between nodes, also through a Relay Node. Hybrid key agreement recommended; mandatory between nodes of the same entity. | Memory. | Per session. | Not applicable. |
-| **Push service credentials** *(Push Node only)* | 1 per publisher and platform | Sending notices. They belong to the wallet's publisher, not to Almena Network. | Runtime secret. | According to the provider. | The push module is disabled; the node keeps working. |
+| **Push service credentials** *(Push Node only)* | 1 per publisher and platform | Sending notices. They belong to the wallet's publisher, not to Almena ID. | Runtime secret. | According to the provider. | The push module is disabled; the node keeps working. |
 
 ## 4. Almena Trust
 

@@ -1,5 +1,5 @@
 ---
-title: "Almena Network"
+title: "Almena ID"
 sidebar:
   order: 0
   label: "Introducción"
@@ -7,7 +7,7 @@ sidebar:
 
 Almena es una plataforma descentralizada y de código abierto, inicialmente de identidad, que permite intercambiar datos mediante credenciales verificables sin que se repliquen en los sistemas de terceros. Su propósito es que sus integrantes trabajen intercambiando la menor cantidad de datos posible, o haciéndolos visibles y usables solo por quien se autorice. Sus principios fundacionales son trazabilidad, anonimato, seguridad y verificar sin exponer el dato.
 
-Este repositorio contiene **únicamente sus especificaciones**, llamadas **Almena Network**, que forman el estándar público de Almena: no hay código. Las implementaciones se desarrollan en proyectos aparte. El objetivo de las especificaciones es que cualquier persona pueda construir un componente compatible (un nodo, una wallet o una consola de entidad) leyendo solo estos documentos.
+Sus especificaciones, llamadas **Almena ID**, forman el estándar público de Almena y no contienen código. Las implementaciones se desarrollan aparte. El objetivo de las especificaciones es que cualquier persona pueda construir un componente compatible (un nodo, una wallet o una consola de entidad) leyendo solo estos documentos.
 
 > Estado: propuesta de la v2026-12-beta: completa y abierta a revisión; los valores numéricos son provisionales hasta las pruebas de rendimiento.
 

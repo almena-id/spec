@@ -1,8 +1,13 @@
-# Almena Network specification
+# Almena ID specification
 
-Almena Network is the open specification of **Almena**, a decentralized, open-source platform, initially for identity. Almena lets people and organizations exchange data through verifiable credentials. The data is not copied into third parties' systems. Its founding principles are traceability, anonymity, security, and verifying without exposing the data.
+Almena ID is the open specification of **Almena**, a decentralized, open-source platform, initially for identity. Almena lets people and organizations exchange data through verifiable credentials. The data is not copied into third parties' systems. Its founding principles are traceability, anonymity, security, and verifying without exposing the data.
 
-This repository contains **only the specification**, with no implementation code. Its goal is that anyone can build a compatible component, such as a node, a wallet or an entity console, by reading these documents alone. Implementations live in their own projects.
+This repository publishes two things on one site:
+
+- **The specification**, versioned and technology-neutral. Its goal is that anyone can build a compatible component, such as a node, a wallet or an entity console, by reading these documents alone.
+- **The Almena ID platform**: the documentation of our own implementation (the node and the wallet), under `/platform/`. It is not versioned with the specification and it does not define anything: when it and the specification differ, the specification prevails.
+
+The implementation code lives in its own repositories.
 
 ## Status
 
@@ -14,11 +19,11 @@ This repository contains **only the specification**, with no implementation code
 
 ## Read the specification
 
-The specification is published at **https://spec.almena.network**:
+The specification is published at **https://spec.almena.id**:
 
-- **Latest version:** [spec.almena.network/latest/](https://spec.almena.network/latest/), which always points to the newest version.
-- **A fixed version:** [spec.almena.network/v2026-12-beta/](https://spec.almena.network/v2026-12-beta/).
-- **Spanish edition:** the same paths under `/es/`, for example [spec.almena.network/es/latest/](https://spec.almena.network/es/latest/).
+- **Latest version:** [spec.almena.id/latest/](https://spec.almena.id/latest/), which always points to the newest version.
+- **A fixed version:** [spec.almena.id/v2026-12-beta/](https://spec.almena.id/v2026-12-beta/).
+- **Spanish edition:** the same paths under `/es/`, for example [spec.almena.id/es/latest/](https://spec.almena.id/es/latest/).
 
 English is the reference language. When the English and Spanish texts differ, the English one prevails.
 
@@ -94,6 +99,7 @@ src/content/docs/v<version>/      Specification in English (reference language)
 src/content/docs/es/v<version>/   Specification in Spanish
 src/content/docs/index.mdx        Home page (es/index.mdx in Spanish)
 src/content/docs/ecosystem.mdx    Ecosystem page (es/ecosystem.mdx in Spanish)
+src/content/docs/platform/        Almena ID platform docs, not versioned (es/platform/ in Spanish)
 src/content/implementations/      Ecosystem catalogue (one YAML file per implementation)
 src/versions.mjs                  Published versions, newest first
 src/components/, src/styles/      Site components and theme

@@ -11,7 +11,7 @@ Junto a cada término se indica su equivalente en inglés, que será el que se u
 | Término | Inglés | Definición |
 |---|---|---|
 | **Almena** | Almena | La plataforma descentralizada definida por estas especificaciones. En su primera etapa, una plataforma de identidad. |
-| **Almena Network** | Almena Network | Nombre de las especificaciones de Almena: el estándar público que define nodos, clientes (wallet y consola de entidad), interfaz y protocolos. |
+| **Almena ID** | Almena ID | Nombre de las especificaciones de Almena: el estándar público que define nodos, clientes (wallet y consola de entidad), interfaz y protocolos. |
 | **Red** | Network | El conjunto de nodos conformes que operan juntos. |
 | **Nodo** | Node | Componente físico sobre el que vive la red y forma de aportarle recursos. Responde a consultas sobre la información de la red y custodia la información que le asigna la red. Es de un solo tipo: Almena Node (base) o uno de los tipos que añaden una función (Mediator, Archive, Push, Relay). No pertenece a ninguna entidad. |
 | **Cliente** | Client | Componente que permite a un usuario interactuar con la red a través de uno o varios nodos. Hay dos: la wallet, para personas, y la consola de entidad, para entidades. |

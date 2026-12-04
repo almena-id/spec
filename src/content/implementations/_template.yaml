@@ -7,7 +7,7 @@ description:
   es: Una frase que describe la implementación.
 maintainer: Example organization
 platforms: [Linux]        # for clients, e.g. iOS, Android, macOS, Windows, Linux, Web
-specVersion: "2026-12-beta"    # Almena Network version it implements (YYYY-MM, or YYYY-MM-beta)
+specVersion: "2026-12-beta"    # Almena ID version it implements (YYYY-MM, or YYYY-MM-beta)
 license: Apache-2.0       # SPDX identifier
 repository: https://example.org/repo
 website: https://example.org   # optional

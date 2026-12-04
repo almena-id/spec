@@ -31,6 +31,15 @@ const sidebar = versions.map(({ id }) => ({
 	],
 }));
 
+// Documentation of the Almena ID platform (our implementation: node and wallet).
+// It is not versioned with the specification; src/route-middleware.ts shows this
+// group, and only this group, on its pages.
+sidebar.push({
+	label: 'Platform',
+	translations: { es: 'Plataforma' },
+	items: [{ autogenerate: { directory: 'platform' } }],
+});
+
 // Versions that were renamed: the old path segment redirects to the new one,
 // so old links and bookmarks keep working.
 const renamed = { '2026-12': '2026-12-beta' };
@@ -62,7 +71,7 @@ function latestRedirects() {
 }
 
 export default defineConfig({
-	site: 'https://spec.almena.network',
+	site: 'https://spec.almena.id',
 	markdown: { processor: unified({ remarkPlugins: [remarkMdLinks, remarkMermaid] }) },
 	redirects: latestRedirects(),
 	// Mermaid's chunks (up to ~1.5 MB for the optional ELK layout) are only downloaded on pages with diagrams, and only those a diagram needs
@@ -70,7 +79,7 @@ export default defineConfig({
 	vite: { build: { chunkSizeWarningLimit: 1600 } },
 	integrations: [
 		starlight({
-			title: 'Almena Network',
+			title: 'Almena ID',
 			disable404Route: true,
 			defaultLocale: 'root',
 			locales: {

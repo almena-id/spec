@@ -11,7 +11,7 @@ Next to each term, its Spanish equivalent is given, as used in the Spanish trans
 | Term | Spanish | Definition |
 |---|---|---|
 | **Almena** | Almena | The decentralized platform defined by these specifications. In its first stage, an identity platform. |
-| **Almena Network** | Almena Network | Name of the Almena specifications: the public standard that defines nodes, clients (wallet and entity console), interface and protocols. |
+| **Almena ID** | Almena ID | Name of the Almena specifications: the public standard that defines nodes, clients (wallet and entity console), interface and protocols. |
 | **Network** | Red | The set of conformant nodes that operate together. |
 | **Node** | Nodo | Physical component on which the network lives and the way to contribute resources to it. It answers queries about the network's information and keeps custody of the information the network assigns to it. It has a single type: Almena Node (base) or one of the types that add a function (Mediator, Archive, Push, Relay). It does not belong to any entity. |
 | **Client** | Cliente | Component that lets a user interact with the network through one or more nodes. There are two: the wallet, for persons, and the entity console, for entities. |

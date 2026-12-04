@@ -8,6 +8,7 @@ const es = Astro.locals.starlightRoute.locale === 'es';
 const p = es ? '/es' : '';
 const items = [
 	{ label: es ? 'Especificación' : 'Specification', href: `${p}/latest/`, match: '/v20' },
+	{ label: es ? 'Plataforma' : 'Platform', href: `${p}/platform/`, match: '/platform/' },
 	{ label: es ? 'Ecosistema' : 'Ecosystem', href: `${p}/ecosystem/`, match: '/ecosystem/' },
 ];
 const path = Astro.url.pathname;

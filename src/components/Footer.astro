@@ -17,6 +17,7 @@ const t = es
 			conventions: 'Convenciones',
 			project: 'Proyecto',
 			ecosystem: 'Ecosistema',
+			platform: 'Plataforma Almena ID',
 			repo: 'Repositorio en GitHub',
 			version: 'Versión actual',
 		}
@@ -29,6 +30,7 @@ const t = es
 			conventions: 'Conventions',
 			project: 'Project',
 			ecosystem: 'Ecosystem',
+			platform: 'Almena ID platform',
 			repo: 'GitHub repository',
 			version: 'Current version',
 		};
@@ -39,7 +41,7 @@ const v = `${p}/v${latest}`;
 <Mermaid />
 <div class="al-footer">
 	<div class="al-footer-brand">
-		<a href={`${p}/`} class="al-footer-name"><AlmenaLogo size="1.4em" /> Almena Network</a>
+		<a href={`${p}/`} class="al-footer-name"><AlmenaLogo size="1.4em" /> Almena ID</a>
 		<p>{t.tagline}</p>
 	</div>
 	<nav aria-label={t.spec}>
@@ -54,6 +56,7 @@ const v = `${p}/v${latest}`;
 	<nav aria-label={t.project}>
 		<p class="al-footer-head">{t.project}</p>
 		<ul>
+			<li><a href={`${p}/platform/`}>{t.platform}</a></li>
 			<li><a href={`${p}/ecosystem/`}>{t.ecosystem}</a></li>
 			<li><a href="https://github.com/almena-id/spec">{t.repo}</a></li>
 		</ul>

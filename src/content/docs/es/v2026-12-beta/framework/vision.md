@@ -50,7 +50,7 @@ Almena es una plataforma **descentralizada** y de **código abierto**. En su pri
 
 La red la forman los *nodos*, que aportan recursos y prestan servicios, sin una autoridad central. Las personas acceden a la red mediante *wallets*, y las entidades se gestionan desde la *consola de entidad*; ambas son los *clientes* de Almena.
 
-Almena se define por sus **especificaciones**, que llevan el nombre de **Almena ID**, no por una implementación concreta. Ninguna implementación tiene privilegios frente a otras. Cualquiera puede construir un nodo o una wallet, en el lenguaje y la tecnología que prefiera, y será parte de Almena si cumple estas especificaciones.
+Almena ID se define por sus **especificaciones**, que llevan su mismo nombre, no por una implementación concreta. Ninguna implementación tiene privilegios frente a otras. Cualquiera puede construir un nodo o una wallet, en el lenguaje y la tecnología que prefiera, y será parte de Almena si cumple estas especificaciones.
 
 ## 2. Qué problema resuelve
 
@@ -356,7 +356,7 @@ Siempre que sea posible se usan estándares ya definidos por los grandes organis
 - **Entidades: KERI** (*Key Event Receipt Infrastructure*), expuesto como **`did:keri`**. Cada entidad, incluida Almena Trust, tiene un identificador autocertificado (AID) y un registro de eventos de claves (KEL) encadenado y firmado. Aporta:
   - **Pre-rotación:** la entidad compromete por adelantado la siguiente clave, de modo que la exposición de la clave actual no permite tomar el control. No protege si roban un dispositivo que guarda las dos; para eso están los otros gestores y la clave de respaldo, guardada fuera de línea ([cliente](../client/index.md)).
   - **Umbral multifirma M de N:** varias claves de varios gestores (claves en el almacén en hardware de la wallet de cada gestor) controlan la identidad.
-  - **Protección frente a un ordenador cuántico:** como las claves siguientes solo se publican como resumen, un ordenador cuántico no puede deducirlas ni tomar el control de la identidad.
+  - **Protección parcial frente a un ordenador cuántico:** como las claves siguientes solo se publican como resumen, un ordenador cuántico no puede deducirlas ni rotar la identidad. Sí podría falsificar firmas de las claves vigentes, un riesgo aceptado hasta que el KEL lleve claves poscuánticas ([criptografía, 4](../cryptography/index.md)).
   - **Sin testigos:** KERI permite identificadores sin testigos, y Almena lo usa así. El KEL se guarda como cualquier otro dato, en nodos custodios asignados por la red ([la red, 1.2](network.md)).
   - **Detección de duplicidad:** los custodios del KEL y los Archive Nodes guardan la primera versión que ven de cada evento y cualquier otra versión firmada por la entidad, así que una entidad que presente dos historias distintas queda en evidencia.
 - **Personas (pairwise): did:peer:4**. El DID document se intercambia solo entre las dos partes, como exige F2, y es nativo de DIDComm v2.

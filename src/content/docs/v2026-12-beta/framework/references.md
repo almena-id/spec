@@ -51,7 +51,6 @@ Sources the specification relies on. **Normative** references are needed to impl
 | [JSON Canonicalization Scheme (RFC 8785)](https://www.rfc-editor.org/rfc/rfc8785) | IETF | Informational RFC | Commitment of a record ([network, 7.1.2](network.md)), the did:peer:4 document ([cryptography, 5](../cryptography/index.md)) and the entity configuration ([network, 1.1](network.md)). |
 | [SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) | SatoshiLabs | Specification | Derivation of relationship keys over P-256. |
 | [BIP-0039](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) | Bitcoin community | Specification | Optional recovery kit (seed words). |
-| A. Shamir, *How to share a secret*, Communications of the ACM, 1979 | — | Paper | Recovery with guardians (3 of 5). |
 | [X25519 (RFC 7748)](https://www.rfc-editor.org/rfc/rfc7748) | IETF | Standard | Classical part of hybrid channels between nodes. |
 
 ### 1.4. Network and transport
@@ -60,6 +59,7 @@ Sources the specification relies on. **Normative** references are needed to impl
 |---|---|---|---|
 | [libp2p specifications](https://github.com/libp2p/specs) | libp2p project | Specifications | Transport between nodes, PeerId, circuit relays. |
 | P. Maymounkov and D. Mazières, *Kademlia: A Peer-to-peer Information System Based on the XOR Metric*, 2002 | — | Paper | DHT and custodian assignment. |
+| [HTTP Message Signatures (RFC 9421)](https://www.rfc-editor.org/rfc/rfc9421) and [Digest Fields (RFC 9530)](https://www.rfc-editor.org/rfc/rfc9530) | IETF | Standards | Signed requests of the management channel ([interface, 10.1](../interface/index.md)). |
 | [Network Time Security (RFC 8915)](https://www.rfc-editor.org/rfc/rfc8915) | IETF | Standard | Authenticated clock synchronization of nodes. |
 | [HTTP Semantics (RFC 9110)](https://www.rfc-editor.org/rfc/rfc9110), [WebSocket (RFC 6455)](https://www.rfc-editor.org/rfc/rfc6455), [TLS 1.3 (RFC 8446)](https://www.rfc-editor.org/rfc/rfc8446) | IETF | Standards | Transport of mediators and read routes. |
 

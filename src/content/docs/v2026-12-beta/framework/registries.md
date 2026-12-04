@@ -24,11 +24,13 @@ The `type` header of each DIDComm message ([protocols](../protocols/index.md)) a
 | `credentials` | `1.0` | `refill`, `revoke-notice`, `incident-notice` |
 | `token` | `1.0` | `token-request`, `token-revoke`, `token-renew`, `token-redeem` |
 | `management` | `1.0` | `approval-request`, `approval`, `session-end` |
+| `migration` | `1.0` | `migrate-hello`, `migrate-key`, `migrate-data`, `migrate-done` |
+| `push` | `1.0` | `push-set` |
 | `node` | `1.0` | `heartbeat`, `entry`, `get`, `data`, `publish`, `publish-ack`, `publish-reject`, `challenge`, `challenge-response`, `evidence` |
 
 Example: `urn:almena:msg:exchange:1.0:request`.
 
-**Between nodes.** The `node` messages travel over libp2p, each with the protocol identifier `/almena/node/1.0/<message>`, and the DHT uses `/almena/kad/1.0.0` ([node, 2.4 and 6](../node/index.md)). That way the network never mixes with the public IPFS network.
+**Between nodes.** The `node` messages travel over libp2p, each with the protocol identifier `/almena/node/1.0/<message>`, the DHT uses `/almena/kad/1.0.0` and the node directory is broadcast on the gossipsub topic `/almena/nodes/1.0.0` ([node, 2.4 and 6](../node/index.md)). That way the network never mixes with the public IPFS network.
 
 Standard DIDComm v2 messages keep their own identifiers: problem report (`https://didcomm.org/report-problem/2.0/problem-report`), Discover Features 2.0, Coordinate Mediation 3.0 and Message Pickup 3.0.
 
@@ -101,6 +103,7 @@ Each piece of data published on the network ([network, 2](network.md)) states it
 | `directory-entry` | Entity directory entry. | Never (only the latest version is kept). |
 | `entity-config` | A version of an entity configuration ([network, 6.4.2](network.md)). | Never. |
 | `node-entry` | Node directory entry, or its withdrawal. | Never (only the latest version is kept). |
+| `heartbeat` | Last heartbeat of a node ([node, 6.1](../node/index.md)). | Never (only the latest version is kept). |
 | `form` | A form version. | Never. |
 | `vct-metadata` | Metadata of a credential type. | Never (only the latest version is kept). |
 | `status-list` | A revocation list (*Token Status List*). | Never (only the latest version is kept). |
@@ -114,11 +117,13 @@ The KEL keeps its own KERI format and never expires: without it no earlier signa
 ## 7. Other codes
 
 - **Error codes:** [interface, 9](../interface/index.md).
+- **Manager approval** ([protocols, management messages](../protocols/index.md)): JWS `typ` `urn:almena:approval:1`.
 - **Operation codes of the records:** [network, 7.1.1](network.md).
 - **Where the holder keys are** ([client](../client/index.md)): `holder_key_storage`, in the issuance `request`, in `refill` and in each copy of a person's credential, with the values `hardware` (secure chip) and `software`.
 - **Deep links** ([client](../client/index.md)): `almena://<action>?<parameters>`, with the parameters URL-encoded. Actions in v2026-12-beta:
   - `invite`: entity invitation. Parameters `entity` (its did:keri, required), `form` (the network hash of a form version, optional) and `manager` (the one-time code of an invitation to be a manager, optional, [client](../client/index.md)).
   - `signin`: console sign-in. Parameters `nonce`, `key` (the console's session key), `mailbox` (its temporary mailbox) and `exp` (its expiry), written as in `contact`. In creation and recovery modes it also carries `mode`, with the value `create` or `recover`.
+  - `migrate`: QR code of the new device in a migration ([client](../client/index.md)). Parameters `key`, `mailbox` and `exp`, written as in `contact`.
   - `contact`: single-use contact code of the counter QR ([protocols](../protocols/index.md)). Parameters `key` (the temporary P-256 key, as a `did:key`), `mailbox` (the AID of the Mediator Node that hosts the temporary mailbox, whose URL is in its node entry, [network, 8.1](network.md)) and `exp` (expiry, in seconds since 1970 UTC).
   - A wallet MUST ignore the parameters it does not know.
 - **Binding code of an entity node** ([interface, 10](../interface/index.md)): `<AID of the node>.<code>`, where the code is 128 random bits in base64url without padding. The node generates it for its operator; it works only once and only while the node is not bound to any entity.

@@ -59,6 +59,7 @@ Lista de las pruebas de la suite de conformidad ([conformidad, capa 2](conforman
 | N-38 | Validación por tipo | El custodio rechaza un dato de cada tipo que no supera las comprobaciones de la tabla de nodo 2.6, y guarda solo la versión más alta de los datos localizados por nombre. | nodo, 2.6 |
 | N-39 | Mismos custodios | Con el mismo directorio de nodos, el nodo calcula los mismos k custodios que otra implementación, con el periodo de entrada contado desde los acuses de los custodios y la diversidad por rango de direcciones. | [la red, 4](network.md) |
 | N-40 | Caducidad | El nodo no guarda, replica ni sirve un dato cuya caducidad ([registros, 6](registries.md)) ha pasado, tampoco un registro tardío. | [la red, 1.1.1](network.md) |
+| N-41 | Clave de gestión | El nodo publica `management_key` en su ficha, y rechaza una petición de gestión cuya firma no es válida, se desvía más de 5 minutos o repite un `nonce`. | [interfaz, 10.1](../interface/index.md) |
 
 ## 3. Nodo de entidad
 
@@ -95,7 +96,8 @@ Lista de las pruebas de la suite de conformidad ([conformidad, capa 2](conforman
 | W-05 | Verificación local | Antes de firmar, presentar, autorizar un token o aprobar como gestor, la wallet pide biometría o PIN. | cliente |
 | W-06 | Claves de titular | Las claves de titular están en el chip seguro y son compuestas si el chip admite ML-DSA, y la wallet declara dónde están de verdad (`holder_key_storage`) en cada `request` de emisión y en cada `refill`. | cliente |
 | W-07 | Recuperación volviendo a contactar | Tras recuperar solo la semilla, la wallet deriva el mismo did:peer:4 para una entidad, y la entidad reconoce la relación. | cliente |
-| W-08 | Entrada no fiable | Un enlace o QR con firma falsa o de una entidad sin credencial de Almena Trust no se muestra como cierto. | cliente |
+| W-08 | Entrada no fiable | Un enlace o QR con firma falsa no se muestra como cierto. | cliente |
+| W-26 | Entidad sin Trust (SHOULD) | Ante una entidad sin credencial de Almena Trust, o con ella revocada, la wallet avisa a la persona ([interfaz, 3.1](../interface/index.md)). Se informa como aviso (punto 3). | cliente |
 | W-09 | Formato de enlace | La wallet abre enlaces `invite` y `signin` e ignora los parámetros desconocidos. | [registros, 7](registries.md) |
 | W-10 | Consentimiento informado | Antes de enviar, la wallet muestra exactamente qué datos se comparten y para qué, y no envía nada sin aprobación. | protocolos, intercambio |
 | W-11 | Verificación de lo leído | La wallet rechaza datos de una pasarela con hash o firma incorrectos. | interfaz, 6 |
@@ -107,7 +109,7 @@ Lista de las pruebas de la suite de conformidad ([conformidad, capa 2](conforman
 | W-17 | Aprobación de gestor | La wallet muestra la entidad, la operación y sus consecuencias en lenguaje llano antes de firmar. | cliente, aprobaciones |
 | W-18 | Sesiones de consola | La wallet muestra las sesiones activas y permite cerrarlas. | cliente, inicio de sesión |
 | W-19 | Un solo dispositivo activo | Cuando la wallet se activa en un dispositivo nuevo, el anterior deja de recoger mensajes y de presentar credenciales. | cliente, cambio de dispositivo |
-| W-20 | Código entre dispositivos | Al cambiar de dispositivo por transferencia directa, ambos muestran un código corto para comparar. | cliente |
+| W-20 | Migración | Al cambiar de dispositivo por código QR, ambos muestran el mismo código de seis cifras de los parámetros de prueba, no se envía nada antes de confirmarlo y el dispositivo antiguo deja de funcionar al terminar. | cliente |
 | W-21 | Incidente | Ante un `incident-notice`, la wallet pide copias nuevas de las credenciales indicadas sin intervención de la persona. | [incidentes, 2](incidents.md) |
 | W-22 | Baja | La persona puede cerrar todas sus relaciones de una vez; después la wallet no conserva semilla, credenciales ni sales. | [ciclo de vida de la persona, 1](person-lifecycle.md) |
 | W-23 | Accesibilidad de las pantallas imprescindibles | Consentimiento, aprobación, permisos e historial funcionan con el lector de pantalla y el tamaño de letra del sistema, en lenguaje llano. | [cliente, accesibilidad](../client/index.md) |
@@ -120,7 +122,7 @@ Lista de las pruebas de la suite de conformidad ([conformidad, capa 2](conforman
 |---|---|---|---|
 | C-01 | Sin estado | Tras una sesión no quedan en el ordenador claves, datos ni credenciales de la entidad. | [cliente](../client/index.md) |
 | C-02 | Inicio de sesión | El QR de inicio de sesión lleva un código de un solo uso, la clave de sesión y un buzón temporal, y caduca. | cliente, inicio de sesión |
-| C-03 | Peticiones firmadas | Toda petición al nodo de entidad va firmada con la clave de sesión. | [interfaz, 10](../interface/index.md) |
+| C-03 | Peticiones firmadas | Toda petición al nodo de entidad va firmada con la clave de sesión con HTTP Message Signatures, y su cuerpo es un JWE para la clave de gestión del nodo. | [interfaz, 10](../interface/index.md) |
 | C-04 | Canal híbrido | El canal con el nodo de entidad usa un acuerdo de claves híbrido, también a través de un relay. | interfaz, 10 |
 | C-05 | Cámara | La consola escanea con la cámara el QR que muestra una persona. | cliente |
 | C-06 | Lista de arranque | La consola trae pasarelas de varios operadores. | [la red, 8](network.md) |

@@ -57,7 +57,7 @@ flowchart TB
 ## 4. A person's phone lost or stolen
 
 1. The keys are protected by the chip and by biometrics or a PIN ([client](../client/index.md)).
-2. They recover on a new device with the platform's synchronization, their guardians or their recovery kit, and the wallet asks each issuer for **new copies** of their credentials. The copies on the lost phone cannot be presented without its holder keys.
+2. They recover on a new device with the platform's synchronization or their recovery kit, and the wallet asks each issuer for **new copies** of their credentials. The copies on the lost phone cannot be presented without its holder keys.
 3. **Seed exposed.** If the person believes that someone has obtained their seed, or that the lost phone may have been unlocked, the wallet MUST let them start again with a **new seed** and move their relationships to it, one by one, by closing the old ones with `revoke` and starting new ones ([protocols](../protocols/index.md)). That changes the identifiers with each entity, and each issuer revokes what it issued in the old relationship, so the copies in someone else's hands stop being valid.
 
 ## 5. Other nodes and Almena Trust
@@ -74,7 +74,7 @@ Optional network data of type `urn:almena:data:incident:1` ([registries, 6](regi
 3. The **estimated start** of the compromise (UTC), if the entity knows it.
 4. A text for persons, translated with BCP 47 tags, which the wallet shows them.
 
-It is published in the entity's directory entry and stays on the network.
+It is published on the network as data located by its hash, which stays there, and the entity MUST add that hash to the `incidents` list of its directory entry ([network, 1.1.1](network.md)), from which it MUST NOT remove it. A verifier MAY read that list when it verifies something signed with a key that a notice lists as compromised, and take into account the estimated start of the compromise.
 
 The **`incident-notice`** message (entity → holder) carries the reference to the incident notice and the list of issuances the entity wants to reissue for that holder.
 

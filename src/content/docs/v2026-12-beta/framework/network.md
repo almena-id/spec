@@ -41,7 +41,7 @@ No node is required to store all of the network's information, so that each node
 
 The **public entity directory** is the first case of this policy: each entry is a piece of data signed by the entity (its did:keri, name, sector, forms and a link to its Almena Trust credential), stored on k custodians and locatable from any node.
 
-**Entity directory entry.** Signed by the entity, it contains: its did:keri; its legal name and, optionally, a trade name; its country (ISO 3166-1) and sector (UN ISIC classification, which is global); its web domain; the languages in which it serves; its forms (for each one, its code and the hash of its active version); the link to its Almena Trust credential, if it has one; and the publication date. Mailboxes do not go in the entry, because they are already in the entity configuration (6.4.2).
+**Entity directory entry.** Signed by the entity, it contains: its did:keri; its legal name and, optionally, a trade name; its country (ISO 3166-1) and sector (UN ISIC classification, which is global); its web domain; the languages in which it serves; its forms (for each one, its code and the hash of its active version); the link to its Almena Trust credential, if it has one; `incidents`, the network hashes of all its incident notices ([incidents, 6](incidents.md)), a list that only grows; and the publication date. Mailboxes do not go in the entry, because they are already in the entity configuration (6.4.2).
 
 ### 1.2. Mutable information
 
@@ -57,11 +57,14 @@ The **public entity directory** is the first case of this policy: each entry is 
 | KEL | The entity's AID. |
 | Entity directory entry (1.1.1) | `urn:almena:data:directory-entry:1:<AID>` |
 | Node entry (8.1) | `urn:almena:data:node-entry:1:<AID of the node>` |
+| Last heartbeat of a node (6.2) | `urn:almena:data:heartbeat:1:<AID of the node>` |
+| Position of an activity record in its chain (7.1) | `urn:almena:data:record-pos:1:<AID of the entity>:<AID of the entity node>:<seq>` |
 | Revocation list | `urn:almena:data:status-list:1:<AID of the issuer>:<number>`, which is the `status.uri` of each credential |
 | Credential type metadata | `urn:almena:data:vct-metadata:1:<vct>` |
 | Almena Trust credential | `urn:almena:data:trust-credential:1:<AID of the entity>` |
 
-- **The most recent version wins.** Each version of a piece of data located by name carries an increasing number, `version`, inside what is signed (a revocation list uses its `iat`). Custodians keep only the highest, and whoever reads rejects a version lower than one it has already seen. The KEL follows its own rules (above).
+- **The most recent version wins.** Each version of a piece of data located by name carries an increasing number, `version`, inside what is signed (a revocation list uses its `iat`, and a heartbeat its `counter`). Custodians keep only the highest, and whoever reads rejects a version lower than one it has already seen. The KEL follows its own rules (above).
+- **Record positions keep everything.** The custodians of a record position do not keep only the most recent: they keep every distinct record signed by the entity for that position, besides keeping each one by its hash. Two of them are the proof of a duplicity (7.3).
 - **Everything else never changes:** forms, entity configurations, records, incident notices and evidence. A new version is a new piece of data, with another hash.
 
 > A node's cache does not make it a custodian: a cached copy can disappear at any moment; only assigned custody counts for persistence.
@@ -94,8 +97,10 @@ In v2026-12-beta custodians are assigned with the **DHT**, without draws or epoc
 
 - **The k closest.** The custodians of a piece of data are the **k nodes** (5.1) whose **PeerId** is closest to the data's key according to the Kademlia distance, as libp2p computes it (1.1.1). The key is the text, in UTF-8, of its hash or, for data that changes, of its name (1.2). Since the hash depends on the content, the entity does not choose where it is stored. A KEL, which grows with each event, is located by its AID instead of by its hash (1.2).
 - **One list for everyone.** Eligibility is computed only with public, signed data, so that any two nodes with the same node directory compute the same custodians. A node is eligible if its entry is current (8.1), its entry period is over according to its custodians' acknowledgements (6.2.2), its entry declares at least the minimums (5.1) and it is not excluded by evidence that anyone can check (8.1). Never an entity node of the entity itself (6.4).
+- **Small network.** If there are fewer than k eligible nodes, for example in a newly created network, the eligible ones are completed up to k with the nodes still in their entry period that have a current entry and declare the minimums, from oldest to newest according to the first acknowledgement of their entry (6.2.2). The same rule applies to the assignment of mediators (6.1). It is computed with public data, so every node gets the same list, and it stops applying by itself as soon as there are k eligible nodes.
 - **Diversity.** When walking the closest nodes, a node is skipped if there is already another custodian in the same network, that is, in the same address range according to the addresses in their entries (5.1), or behind the same relay (6.3). If there are not k nodes in different networks, the closest of the skipped ones complete them.
-- **Re-replication.** If a custodian has emitted no heartbeats for 1 hour (5.1), the next closest node copies the data from the other custodians. That way there are always k copies. Each node judges this with what it observes itself; if two nodes see it differently, at worst there is one copy too many, which does no harm.
+- **Re-replication.** If a custodian has emitted no heartbeats for 1 hour (5.1), according to its last heartbeat on the network (6.2), the next closest node copies the data from the other custodians. That way there are always k copies. Each node judges this with what it observes itself; if two nodes see it differently, at worst there is one copy too many, which does no harm.
+- **New closer nodes.** Every hour, each custodian recomputes the k custodians of each piece of data it keeps. If an eligible node has entered that set, for example because its entry period has just ended, the custodian MUST send it the data. The custodian that drops out of the set keeps its copy until it has the new custodian's signed acknowledgement (6.2.2) and MAY then delete it. A node that receives data this way checks it as if it were a new publication ([node, 2.6](../node/index.md)).
 - **Why this is enough.** Data is signed, so a custodian cannot forge it; at most it could withhold it. That is mitigated by the k copies, caches (1.1.1) and Archive Nodes (6).
 - **Future (out of v2026-12-beta).** Assignment by verifiable randomness with a public seed per epoch and periodic rotation of custodians, so that not even by generating many node identities can anyone get close to specific data.
 
@@ -228,7 +233,7 @@ sequenceDiagram
 - **Independent of entities and persons.** A node connects to the network and contributes resources without having any entity or person configured.
 - **Stable.** The node keeps its identity across connections. If it is deleted, the next start generates a new identity, and the history of the previous one is lost.
 - **Rotation.** Since the AID is transferable, the node can rotate its key without changing identifier. Its position in the DHT is its PeerId (section 4), which does not change when the AID's key is rotated. If the node changes its PeerId, it publishes it in its entry and its entry period starts again (6.2.2).
-- **Heartbeats.** An active node MUST periodically emit a signed **heartbeat** with an increasing counter. Peer monitoring records it (section 9).
+- **Heartbeats.** An active node MUST periodically emit a signed **heartbeat** with an increasing counter. It publishes it on the network as data located by name, `urn:almena:data:heartbeat:1:<AID>` (1.2), whose custodians keep only the most recent one, so that any node can read when a node was last active ([node, 6.1](../node/index.md)). Peer monitoring records it (section 9).
 
 ```mermaid title="States of a node"
 stateDiagram-v2
@@ -299,7 +304,7 @@ flowchart LR
 - **Between nodes, by identity.** A node that wants to reach it asks the relay to connect it to its PeerId, which is bound to its AID (1.1.1); no domain is involved. That traffic MUST be end-to-end encrypted through the relay. The relay only forwards it: it cannot read it, because it is encrypted, nor alter it, because everything is signed.
 - **HTTPS, under the relay's domain.** A Relay Node MUST have **its own domain and TLS certificate**. Each node it serves gets an address under that domain, `https://<relay domain>/n/<node AID>/`, with the AID exactly as it is, and the relay forwards to the node, through the connection the node keeps open, every request to that path (WebSocket included). For example, `https://relay.example.org/n/<AID>/1.0/info`. The node publishes in its entry one address per relay (8.1).
 - **TLS ends at the relay.** This is acceptable: what passes through it in the clear is public and signed (section 1.1), and everything else is already end-to-end encrypted, such as DIDComm messages and the channel between a console and its entity node ([interface, 10](../interface/index.md)).
-- **Several relays.** A node behind a relay SHOULD use **two relays chosen at random** from the node directory, in different networks. How many nodes each relay serves is decided by its operator according to its capacity and stated in its entry (8.1). Otherwise, a relay that fails or stops forwarding its heartbeats would make it look down.
+- **Several relays.** A node behind a relay SHOULD use **two relays chosen at random** from the node directory, in different networks; otherwise, a relay that fails or stops forwarding its heartbeats would make it look down. How many nodes each relay serves is decided by its operator according to its capacity and stated in its entry (8.1).
 - **Heartbeats.** Heartbeats and storage proofs are signed by the node itself, so the relay cannot forge them; it could only withhold them, which is what using several is for.
 - **Custody.** A node behind a relay keeps custody like any other.
 - **Custodian diversity.** For network diversity (section 4), the nodes that depend on the same relay count as **the same network**: if that relay goes down, several copies of a piece of data must not go down at once.
@@ -353,21 +358,25 @@ What an entity uses day to day and is not a manager key goes in a single public 
 | The bound entity nodes (6.4) | Configuration |
 | The daily-use keys of each node: encryption (6.4.1), issuing, record and holder | Configuration |
 | The mediators, each with the endpoint it signs (6.1) | Configuration |
+| The approval flow for the operations that are not KEL events ([client, Approvals](../client/index.md)) | Configuration |
 
-1. **Content.** Each version carries the entity's did:keri, its version number, the moment (UTC) from which it applies, the bound nodes (their AIDs), the daily-use keys of each node with the use of each one (encryption, issuing, record or holder) and the mediators.
-2. **Approval.** Each version is approved with the M-of-N threshold of the KEL: the managers sign, from their wallets, a KEL event that carries the seal of that version ([protocols, entity management](../protocols/index.md)). The first version goes in the inception event ([client, entity sign-up](../client/index.md)).
+1. **Content.** Each version carries the entity's did:keri, its version number, the moment (UTC) from which it applies, the bound nodes (their AIDs), the daily-use keys of each node with the use of each one (encryption, issuing, record or holder), the mediators and the approval flow.
+2. **Approval.** Each version is approved with the M-of-N threshold of the KEL: the managers sign, from their wallets, a KEL event that carries the seal of that version ([protocols, entity management](../protocols/index.md)). The inception event carries no seal, because the configuration contains the entity's did:keri, which is derived from that event: the first version is sealed in the KEL event that immediately follows the inception, which the founding manager signs in the same approval and which is published together with it ([client, entity sign-up](../client/index.md)). Until that event exists, the entity has no current configuration and MUST NOT be treated as operational.
 3. **Where it lives.** On the network, like any other data, on the k custodians closest to its hash (section 4). It is found through the hash in the seal. The **current version** is the one with the most recent seal in the KEL.
-4. **Changes.** Binding or unbinding a node, adding or removing a key and replacing a mediator are done with a new version, which the entity node prepares and the managers approve.
+4. **Changes.** Binding or unbinding a node, adding or removing a key, replacing a mediator and changing the approval flow are done with a new version, which the entity node prepares and the managers approve.
 5. **One use per key.** A signature of the entity is only valid for the use that the configuration gives its key: a credential signed with the record key, or a record signed with the issuing key, is not valid.
 6. **Keys over time.** A signature is valid if its key was in the version that applied when it was signed. Removing a key with a new version stops new signatures with it, but does not invalidate what it already signed ([incidents](incidents.md)).
-7. **DID document.** Whoever resolves a did:keri builds its DID document from the KEL, as the did:keri method says, and from the current version of the configuration:
+7. **DID document (Almena resolution profile).** Whoever resolves a did:keri in Almena builds its DID document from the KEL, as the did:keri method says, and from the current version of the configuration. This is a **profile** of did:keri resolution: a generic did:keri resolver, which only reads the KEL, gives a different document, without these keys or services. Every participant MUST resolve an entity's did:keri with this profile.
 
-| In the configuration | In the DID document |
-|---|---|
-| Encryption key of each bound node | `keyAgreement` |
-| Issuing and record keys | `assertionMethod` |
-| Holder key | `authentication` |
-| Mediators | `DIDCommMessaging` services |
+| In the configuration | In the DID document | `id` of the verification method |
+|---|---|---|
+| Encryption key of each bound node | `keyAgreement` | `#enc-<AID of the node>` |
+| Issuing keys | `assertionMethod` | `#issuing-<n>` |
+| Record keys | `assertionMethod` | `#record-<n>` |
+| Holder keys | `authentication` | `#holder-<n>` |
+| Mediators | `DIDCommMessaging` services | — |
+
+`<n>` is the number that the configuration gives each key when it is added, starting at 0 for each use; it never changes and is never reused, so a `kid` still points to the same key in later versions (item 6). The `id` states the use of each key, so a verifier checks the rule of item 5 with the DID document alone: the `kid` of a credential MUST point to an `#issuing-<n>`, and that of a record to a `#record-<n>`.
 
 ```mermaid title="How the DID document of an entity is built"
 flowchart LR
@@ -397,9 +406,10 @@ It applies the criterion of [principles](principles.md) ("How F1 and F2 coexist"
   - The **timestamp** in UTC.
   - A **commitment** over the details of the operation: a salted hash. Without the salt, nobody can know which relationship or which person it refers to.
   - The hash of the previous record in the chain (section 1.2).
+  - `node`, the AID of the entity node whose chain it belongs to, and `seq`, its position in that chain, starting at 0. Each record is also published under the name of its position (1.2), so anyone can ask for the record in a given position with `GET /1.0/records/{did}/{node}/{seq}` ([interface, 6](../interface/index.md)).
 - **Duplicity.** Archive Nodes, which keep a full copy of everything public, apply the same duplicity detection to record chains as to the KEL (1.2): two different records signed by the entity in the same position of a chain expose it.
 - **Receipt for the person.** For each recorded operation, the person receives in their wallet the **full record, already signed** by the entity, and the salt. With it they can prove that the operation existed. They reveal the salt only to whomever they want, for example an auditor.
-- **Publication by either party.** If after **24 h** the record is not on the network, the wallet MUST publish it itself, through any node with `POST /1.0/records` ([interface, 6](../interface/index.md)). The signature is the entity's, so it is equally valid, and it contains nothing of the person. The network accepts it as a **late record**, marked with its time of arrival (6.2.3), even if records before it are missing. If it rejects it for the moment because the entity has used up its quota (`quota_exceeded`), the wallet tries again later. That way an entity cannot omit a record.
+- **Publication by either party.** If after **24 h** the record is not on the network, whoever received the receipt MUST publish it, through any node with `POST /1.0/records`: the person's wallet or, when the other party is an entity (for example, a merchant that redeems or renews a token), its entity node ([interface, 6](../interface/index.md)). The signature is the issuing entity's, so it is equally valid, and it contains nothing of the other party. The network accepts it as a **late record**, marked with its time of arrival (6.2.3), even if records before it are missing. If it rejects it for the moment because the entity has used up its quota (`quota_exceeded`), whoever publishes it tries again later. That way an entity cannot omit a record.
 - **Granularity.** There is **one chain per entity–entity node pair**. That way no forks occur when an entity with several entity nodes records operations at the same time, and the chain does not group operations by relationship.
 - **Personal data.** A record contains no personal data or pairwise identifiers in the clear.
 
@@ -423,7 +433,7 @@ It applies the criterion of [principles](principles.md) ("How F1 and F2 coexist"
 1. **Record** (public, a JWS signed by the entity with its record key, 1.1 and 6.4.2): the entity (did:keri) and the entity node that keeps the chain; the sequence number in the chain and the hash of the previous record (its network hash, 1.1); the operation code and the UTC time; and the **commitment**, a SHA-256 of the salt plus the details of the operation. The fields are `type`, `entity`, `node`, `seq`, `prev`, `op`, `time` and `commitment` ([example](../protocols/example-token.md)).
 2. **Details** (only inside the commitment, never in the clear): the two parties of the relationship, the message thread and the reference specific to each operation (the position in the status list of a credential, or the reference of a token). The parties are always the two ends of the relationship over which the message of the operation travels, and the receipt goes to the other end. In a token, issuance and revocation are between the person and the bank, and renewal and redemption between the merchant and the bank, so the merchant never receives the person's identifier.
 3. **Receipt** (only for the other party): the record (its JWS), the salt and the details. With them the commitment can be checked.
-4. **Computing the commitment:** `SHA-256(salt ‖ JCS(details))`. The salt is 32 random bytes, different in each record; JCS is the JSON canonicalization of RFC 8785; the two `parties` are sorted alphabetically. The salt and the commitment are written in base64url without padding. There is a test vector in the [example of a payment with a token](../protocols/example-token.md).
+4. **Computing the commitment:** `SHA-256(salt ‖ JCS(details))`. The salt is 32 random bytes, different in each record; JCS is the JSON canonicalization of RFC 8785; the two `parties` are sorted by Unicode code point, as JCS does. The salt and the commitment are written in base64url without padding. There is a test vector in the [example of a payment with a token](../protocols/example-token.md).
 5. **Technical records:** `audit.anchored` carries in the clear the hash and the number of the last entry of the internal audit log; `record.voided` carries in the clear the number of the record it voids. Neither contains personal data.
 
 ```mermaid title="Chain of records of an entity node"
@@ -455,7 +465,7 @@ No record, of either family, can be deleted before it expires (1.1.1):
 2. **Append only.** Implementations MUST NOT offer any operation to delete or modify records. An error is corrected with a new record that voids the earlier one.
 3. **Copies outside the entity's control.** Activity records live on k custodians assigned by the network (section 4), so the entity cannot ask for them to be deleted.
 4. **Anchoring of the private audit log.** The entity node publishes on the network, **every 24 h and also after each change in the KEL**, in the activity chain, an **anchoring record** with the hash of the last entry of the internal audit log and its sequence number. That way the content remains private, but any later deletion or rewrite is detected by comparing with the anchor.
-5. **Duplicity.** The custodians of the KEL and the Archive Nodes detect an entity that presents two different versions of its KEL or of a chain, and keep both as proof (1.2 and 7.1).
+5. **Duplicity.** The custodians of the KEL and the Archive Nodes detect an entity that presents two different versions of its KEL or of a chain, and keep both as proof (1.2 and 7.1). For a chain, any node detects it by asking for a position: the custodians of that position return every distinct record they have.
 6. **Receipts.** The person keeps the signed records of their operations and publishes them if the entity does not (7.1). If the entity puts a different record in that same position of its chain, there are two records signed by it in the same slot: a duplicity that the Archive Nodes detect and that proves the fraud.
 
 ### 7.4. Activity records and GDPR (basis pending expert review)
@@ -486,15 +496,15 @@ For whoever does not have the salt, an activity record is anonymous. But the ent
 **Open entry.** Anyone can bring up a node. Nobody signs or controls the directory: the network's integrity comes from its rules (entry period, monitoring between nodes, clock, custody on k nodes).
 
 1. **Own entry.** Each node publishes in the DHT a **signed entry** with its KERI identity: its address and read URL (one of each per relay if it is behind relays, 6.3), its complementary function if it has one, its entry date and, for information only, its implementation and version. Nobody can publish or change another node's entry.
-2. **The directory is the sum of the entries.** Any node gathers them and serves them at `GET /1.0/nodes` ([interface, 6](../interface/index.md)). Whoever receives them verifies each one's signature.
-3. **Expiry.** An entry expires after **24 h** and the node renews it. If it does not, it disappears from the directory on its own.
-4. **Joining.** Starting and publishing the entry is enough. During the entry period (5.1) the node works, but it is neither a custodian nor a mediator.
+2. **The directory is the sum of the entries.** Every node MUST keep a **full local copy** of the directory, because it needs it to compute custodians (section 4). Each new or renewed entry, each withdrawal and each piece of evidence is published in the DHT and also **broadcast** on the libp2p gossipsub topic `/almena/nodes/1.0.0`. A node that starts downloads the directory from several neighbours and then follows the topic; every 24 h it compares it with its neighbours to recover what it missed. Whoever receives an entry verifies its signature before keeping or forwarding it. Any node serves its copy at `GET /1.0/nodes` ([interface, 6](../interface/index.md)).
+3. **Validity.** An entry is **current** for **24 h** from its publication, and the node renews it before then. If it does not, it stops counting in the directory on its own (item 6). Validity is not the same as retention: the network keeps the last version of each entry, even when it is no longer current, according to the expiry of its type ([registries, 6](registries.md)).
+4. **Joining.** Starting and publishing the entry is enough. During the entry period (5.1) the node works, but it is neither a custodian nor a mediator, except in a small network (section 4).
 5. **Voluntary withdrawal.** The node publishes a signed **withdrawal entry**.
 6. **Inactivity.** A node that does not renew its entry within 24 h (item 3) is **inactive** for everyone and is not used to assign mediators or custodians. If it comes back, it rejoins without repeating the entry period.
 7. **Checking what it declares.** If a node declares a function and does not respond as such, whoever observes it notes it and stops choosing it for that function. A lack of response is not evidence for others (item 8).
 8. **Temporary exclusion.** Only evidence that anyone can check counts: a wrong response to a storage challenge, or two signed messages from the node that contradict each other ([node, 6.6](../node/index.md)). The evidence is served with the node's entry, so everyone sees the same. A node with repeated evidence is excluded from custody and mediation for a period that grows with each repetition, without any authority having to expel it.
 
-**Entry content.** Besides what item 1 lists, the entry carries the node's PeerId, so it is the signed association between its AID and its PeerId (1.1.1); the disk and upload it contributes, at least the minimums (5.1); the protocol versions the node speaks; for a Mediator Node, its DIDComm URL and its encryption key; and for a Relay Node, how many nodes it accepts. It is a JWS signed by the node, with an increasing `version` (1.2).
+**Entry content.** Besides what item 1 lists, the entry carries the node's PeerId and `peer_sig`, the signature of the PeerId's key (ECDSA P-256) over the AID, so it is the cross-signed association between its AID and its PeerId (1.1.1); a custodian MUST reject an entry whose `peer_sig` is not valid; the disk and upload it contributes, at least the minimums (5.1); the protocol versions the node speaks; its management key ([interface, 10.1](../interface/index.md)); for a Mediator Node, its DIDComm URL, its encryption key and the proof-of-work difficulty for opening a mailbox (section 10); and for a Relay Node, how many nodes it accepts. It is a JWS signed by the node, with an increasing `version` (1.2).
 
 Pattern references: Bitcoin's *DNS seeds* and IPFS's list of public gateways.
 
@@ -518,6 +528,9 @@ The network is built with the resources its **node operators** contribute, altru
 ## 10. Limits against abuse
 
 - **Quotas per entity and day:** publications and space on the network, to curb abuse and not to charge. The values will be set with the performance tests. When the quota is exceeded, the network rejects with a clear error (`quota_exceeded`) and the entity can try again the next day, at no cost.
+- **Quota by age.** During its first **30 days**, counted from its inception event, an entity has **10 %** of the quota. An entity with an Almena Trust credential has the full quota from the start. Creating many entities therefore does not multiply the quota.
+- **Proof of work.** A mediator MUST ask for a proof of work to open a mailbox, and MAY ask for one for each message it receives for a mailbox when it is under load. The mediator gives a random `challenge` (at least 16 bytes) and a difficulty `d`; the sender finds a `nonce` such that SHA-256(`challenge` ‖ `nonce`) begins with at least `d` zero bits, and sends both back in a `pow` field. Each challenge is valid once and for a few minutes. The mediator publishes in its entry the difficulty for opening a mailbox (8.1), and when it asks for a proof for a message it answers `pow_required` with the challenge and the difficulty ([interface, 9](../interface/index.md)). The difficulty SHOULD cost a phone well under a second.
+- **Caps per mailbox and per address.** A mediator MUST set a maximum size and number of pending messages for each mailbox, and when they are reached it rejects new messages with `mailbox_full` until the owner collects them. It SHOULD also limit, per network address, how many mailboxes are opened and how many messages are sent.
 - **Cap per node.** It limits how many persons and entities a single node serves as a mediator. Since mediators are assigned at random and SHOULD be in different networks (6.1), no party depends on a single operator.
 
 **Future (out of v2026-12-beta).** A **resource market** in which operators offer services of their nodes with signed offers, entities contract them with a service agreement and monitoring between nodes checks compliance.
@@ -526,9 +539,4 @@ The network is built with the resources its **node operators** contribute, altru
 
 These persistence points remain open for a later version:
 
-1. **Finding a record chain.** To detect two records in the same position of a chain (7.3) they must be looked up by entity, node and sequence number, but the only route, `GET /1.0/records/{did}/{hash}`, requires already knowing the hash.
-2. **Nodes that arrive closer.** Re-replication covers a custodian that stops emitting heartbeats (section 4), but not a new eligible node that is closer to the data than a current custodian: it is not said who copies the data to it.
-3. **Starting a new network.** With an entry period of 7 days (5.1), a newly created network has neither custodians nor mediators during its first week.
-4. **Spam.** The quota is per entity (section 10), but creating an entity is free, and there is no limit on opening mailboxes or on filling an entity's mailbox with messages.
-5. **Dependence on Archive Nodes.** Only an Archive Node resolves a search in the entity directory, and serving `GET /1.0/nodes` requires gathering every node entry, which a DHT does not do by itself.
-6. **Personal data of node operators.** A node entry carries the network address of its operator, who may be a person, and neither node entries nor misbehaviour evidence expire ([registries, 6](registries.md)).
+1. **Personal data of node operators** (pending legal review, like the basis of 7.4). A node entry carries the network address of its operator, who may be a person, and neither node entries nor misbehaviour evidence expire ([registries, 6](registries.md)).

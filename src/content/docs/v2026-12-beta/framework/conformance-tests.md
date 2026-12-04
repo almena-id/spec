@@ -59,6 +59,7 @@ List of the tests of the conformance suite ([conformance, layer 2](conformance.m
 | N-38 | Validation by type | The custodian rejects a piece of data of each type that fails the checks of the table in node 2.6, and keeps only the highest version of data located by name. | node, 2.6 |
 | N-39 | Same custodians | Given the same node directory, the node computes the same k custodians as another implementation, with the entry period counted from the custodians' acknowledgements and diversity by address range. | [network, 4](network.md) |
 | N-40 | Expiry | The node does not store, replicate or serve a piece of data whose expiry ([registries, 6](registries.md)) has passed, not even a late record. | [network, 1.1.1](network.md) |
+| N-41 | Management key | The node publishes `management_key` in its entry, and rejects a management request whose signature is not valid, is more than 5 minutes off or repeats a `nonce`. | [interface, 10.1](../interface/index.md) |
 
 ## 3. Entity node
 
@@ -95,7 +96,8 @@ List of the tests of the conformance suite ([conformance, layer 2](conformance.m
 | W-05 | Local verification | Before signing, presenting, authorizing a token or approving as a manager, the wallet asks for biometrics or a PIN. | client |
 | W-06 | Holder keys | Holder keys are in the secure chip and are composite if the chip supports ML-DSA, and the wallet declares where they really are (`holder_key_storage`) in each issuance `request` and `refill`. | client |
 | W-07 | Recovery by contacting again | After recovering only the seed, the wallet derives the same did:peer:4 for an entity, and the entity recognizes the relationship. | client |
-| W-08 | Untrusted input | A link or QR code with a false signature or an entity without an Almena Trust credential is not shown as true. | client |
+| W-08 | Untrusted input | A link or QR code with a false signature is not shown as true. | client |
+| W-26 | Entity without Trust (SHOULD) | For an entity without an Almena Trust credential, or with a revoked one, the wallet warns the person ([interface, 3.1](../interface/index.md)). It is reported as a warning (item 3). | client |
 | W-09 | Link format | The wallet opens `invite` and `signin` links and ignores unknown parameters. | [registries, 7](registries.md) |
 | W-10 | Informed consent | Before sending, the wallet shows exactly which data is shared and why, and sends nothing without approval. | protocols, exchange |
 | W-11 | Verification of what is read | The wallet rejects data from a gateway with a wrong hash or signature. | interface, 6 |
@@ -107,7 +109,7 @@ List of the tests of the conformance suite ([conformance, layer 2](conformance.m
 | W-17 | Manager approval | The wallet shows the entity, the operation and its consequences in plain language before signing. | client, approvals |
 | W-18 | Console sessions | The wallet shows the active sessions and allows ending them. | client, sign-in |
 | W-19 | One active device | When the wallet is activated on a new device, the previous one stops collecting messages and presenting credentials. | client, changing device |
-| W-20 | Device code | When changing device by direct transfer, both show a short code to compare. | client |
+| W-20 | Migration | When changing device by QR code, both show the same six-digit code of the test parameters, nothing is sent before confirming it, and the old device stops working at the end. | client |
 | W-21 | Incident | On an `incident-notice`, the wallet asks for new copies of the credentials listed without the person's intervention. | [incidents, 2](incidents.md) |
 | W-22 | Leaving | The person can close all their relationships at once; afterwards the wallet keeps no seed, credentials or salts. | [person life cycle, 1](person-lifecycle.md) |
 | W-23 | Accessibility of essential screens | Consent, approval, permissions and history work with the screen reader and the system font size, in plain language. | [client, accessibility](../client/index.md) |
@@ -120,7 +122,7 @@ List of the tests of the conformance suite ([conformance, layer 2](conformance.m
 |---|---|---|---|
 | C-01 | Stateless | After a session there are no keys, data or credentials of the entity left on the computer. | [client](../client/index.md) |
 | C-02 | Sign-in | The sign-in QR code carries a one-time code, the session key and a temporary mailbox, and expires. | client, sign-in |
-| C-03 | Signed requests | Every request to the entity node is signed with the session key. | [interface, 10](../interface/index.md) |
+| C-03 | Signed requests | Every request to the entity node is signed with the session key with HTTP Message Signatures, and its body is a JWE for the node's management key. | [interface, 10](../interface/index.md) |
 | C-04 | Hybrid channel | The channel with the entity node uses a hybrid key agreement, also through a relay. | interface, 10 |
 | C-05 | Camera | The console scans with the camera the QR code that a person shows. | client |
 | C-06 | Bootstrap list | The console ships with gateways from several operators. | [network, 8](network.md) |

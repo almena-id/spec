@@ -50,7 +50,7 @@ Almena is a **decentralized**, **open-source** platform. In its first stage it i
 
 The network is formed by *nodes*, which contribute resources and provide services, without a central authority. Persons access the network through *wallets*, and entities are managed from the *entity console*; both are Almena's *clients*.
 
-Almena is defined by its **specifications**, named **Almena ID**, not by a particular implementation. No implementation has any privilege over others. Anyone can build a node or a wallet, in the language and technology they prefer, and it will be part of Almena if it meets these specifications.
+Almena ID is defined by its **specifications**, which share its name, not by a particular implementation. No implementation has any privilege over others. Anyone can build a node or a wallet, in the language and technology they prefer, and it will be part of Almena if it meets these specifications.
 
 ## 2. What problem it solves
 
@@ -356,7 +356,7 @@ Whenever possible, standards already defined by the major bodies are used, with 
 - **Entities: KERI** (*Key Event Receipt Infrastructure*), exposed as **`did:keri`**. Each entity, including Almena Trust, has a self-certifying identifier (AID) and a chained, signed key event log (KEL). It provides:
   - **Pre-rotation:** the entity commits in advance to the next key, so that exposure of the current key does not allow taking control. It does not protect against the theft of a device that holds both; for that there are the other managers and the backup key, kept offline ([client](../client/index.md)).
   - **M-of-N multi-signature threshold:** several keys from several managers (keys in the hardware store of each manager's wallet) control the identity.
-  - **Protection against a quantum computer:** since the next keys are only published as a digest, a quantum computer cannot deduce them and take control of the identity.
+  - **Partial protection against a quantum computer:** since the next keys are only published as a digest, a quantum computer cannot deduce them and rotate the identity. It could, however, forge signatures of the current keys, which is an accepted risk until the KEL carries post-quantum keys ([cryptography, 4](../cryptography/index.md)).
   - **Without witnesses:** KERI allows identifiers without witnesses, and Almena uses it that way. The KEL is stored like any other data, on custodian nodes assigned by the network ([network, 1.2](network.md)).
   - **Duplicity detection:** the custodians of the KEL and the Archive Nodes keep the first version they see of each event and any other version signed by the entity, so an entity that presents two different histories is exposed.
 - **Persons (pairwise): did:peer:4**. The DID document is exchanged only between the two parties, as F2 requires, and is native to DIDComm v2.

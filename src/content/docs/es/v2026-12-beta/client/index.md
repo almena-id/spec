@@ -47,8 +47,8 @@ flowchart TB
 ### Protección del acceso y de las claves
 
 1. **Verificación del usuario antes de cada operación sensible.** Una wallet MUST exigir una verificación local del usuario (biometría del dispositivo o un método equivalente, como un PIN del sistema) antes de firmar, emitir una presentación, autorizar un token, aprobar una operación como gestor o cambiar la configuración de seguridad.
-2. **Claves en almacenamiento seguro.** Las claves privadas de la persona SHOULD guardarse en un almacenamiento seguro del dispositivo y MUST NOT salir de él en claro. La clave que desbloquea la wallet en el dispositivo SHOULD estar respaldada por hardware y no ser exportable. Las claves de la persona MAY moverse a un dispositivo nuevo según la sección "Cambio de dispositivo". Las firmas de la plataforma usan ES256 sobre P-256 (ver [criptografía](../cryptography/index.md)), compatible con ese almacenamiento.
-3. **Llaves físicas (FIDO2): fuera de la v2026-12-beta.** Recuperar una identidad y autorizar a un gestor ya se resuelven sin ellas. Se podrán añadir más adelante, por ejemplo como guardián o como clave de respaldo de una entidad.
+2. **Claves en almacenamiento seguro.** Las claves privadas de la persona SHOULD guardarse en un almacenamiento seguro del dispositivo y MUST NOT salir de él en claro. La clave que desbloquea la wallet en el dispositivo SHOULD estar respaldada por hardware y no ser exportable. Las claves de la persona MAY moverse a un dispositivo nuevo según la sección "Cambio de dispositivo". Las firmas usan ES256 sobre P-256, compatible con ese almacenamiento, o, en claves de titular con un chip que admita ML-DSA, la compuesta ML-DSA-65 + ES256 (sección "Credenciales: lotes y vinculación al titular"; [criptografía](../cryptography/index.md)).
+3. **Llaves físicas (FIDO2): fuera de la v2026-12-beta.** Recuperar una identidad y autorizar a un gestor ya se resuelven sin ellas. Se podrán añadir más adelante, por ejemplo como clave de respaldo de una entidad.
 
 ### Perfil
 
@@ -66,28 +66,29 @@ La especificación habla de **capacidades genéricas**, nunca de un fabricante. 
 | **Verificación local del usuario** | Biometría o código del sistema antes de cada operación sensible. |
 | **Sincronización cifrada de extremo a extremo** | Guardar una copia de la semilla y los datos de una persona para pasarlos a un dispositivo nuevo o recuperarlos. |
 | **Avisos push del sistema** | Despertar a la wallet cuando tiene mensajes (opcional). |
-| **Comunicación por proximidad** | Transferencia directa del dispositivo antiguo al nuevo. |
 | **Cámara** | Escanear códigos QR (sección "Entrada de interacciones"), incluido el código de inicio de sesión de la consola. |
 
-- Si una plataforma no ofrece una capacidad, la wallet MUST seguir cumpliendo los requisitos MUST y MAY **limitar funciones**, avisando a la persona. Por ejemplo, sin sincronización usa la transferencia directa; sin almacén en hardware, un almacén cifrado de software, y no ofrece el papel de gestor.
+- Si una plataforma no ofrece una capacidad, la wallet MUST seguir cumpliendo los requisitos MUST y MAY **limitar funciones**, avisando a la persona. Por ejemplo, sin sincronización usa la migración por código QR; sin almacén en hardware, un almacén cifrado de software, y no ofrece el papel de gestor.
 - Una wallet MUST NOT usar una capacidad que dé al proveedor de la plataforma acceso en claro a claves o datos de la persona.
 
 ### Cambio de dispositivo
 
 El usuario apenas tiene conocimientos técnicos, así que cambiar de dispositivo debe ser automático o casi, sin exportar a ficheros.
 
-1. **Un dispositivo a la vez.** En la v2026-12-beta una persona usa su wallet en **un solo dispositivo móvil**. La sincronización y la transferencia directa sirven para pasarla a un dispositivo nuevo o para recuperarla, no para usar dos a la vez: cuando la wallet se activa en un dispositivo nuevo, el anterior MUST dejar de recoger mensajes y de presentar credenciales. Lo que se mueve es la semilla (de la que salen las claves de relación) y los datos de la persona. Las **credenciales no se mueven**: el dispositivo nuevo pide al emisor sus propias copias, porque las claves de titular no salen del chip seguro (sección "Credenciales: lotes y vinculación al titular"). La consola no es un dispositivo de la wallet: no guarda nada.
+1. **Un dispositivo a la vez.** En la v2026-12-beta una persona usa su wallet en **un solo dispositivo móvil**. La sincronización y la migración sirven para pasarla a un dispositivo nuevo o para recuperarla, no para usar dos a la vez: cuando la wallet se activa en un dispositivo nuevo, el anterior MUST dejar de recoger mensajes y de presentar credenciales. Lo que se mueve es la semilla (de la que salen las claves de relación) y los datos de la persona. Las **credenciales no se mueven**: el dispositivo nuevo pide al emisor sus propias copias, porque las claves de titular no salen del chip seguro (sección "Credenciales: lotes y vinculación al titular"). La consola no es un dispositivo de la wallet: no guarda nada.
 2. **Sincronización automática.** Una wallet MAY guardar la semilla y los datos de la persona en un servicio de sincronización de la plataforma, siempre que esté **cifrado de extremo a extremo** y el proveedor no pueda leerlo, y usarlo para pasar a un dispositivo nuevo de la misma plataforma. Esto resuelve también la pérdida del dispositivo.
-3. **Transferencia directa.** Cuando no hay sincronización (otra cuenta de la plataforma, otro sistema), la wallet MAY transferir las claves y los datos del dispositivo antiguo al nuevo:
-   1. El dispositivo nuevo **muestra** un código QR.
-   2. El dispositivo antiguo lo escanea, y ambos establecen un **canal cifrado de extremo a extremo**, con acuerdo de claves híbrido (ML-KEM-768 + P-256).
-   3. Ambos muestran un **código corto** que la persona MUST comparar antes de continuar.
-   4. La transferencia va por proximidad o por la red, nunca a través de un fichero.
+3. **Migración por código QR.** Cuando no hay sincronización (otra cuenta de la plataforma, otro sistema), la wallet MUST poder pasar al dispositivo nuevo con este proceso. Al terminar, el dispositivo antiguo deja de valer (punto 1).
+   1. **Código QR.** El dispositivo nuevo crea una clave P-256 efímera y un buzón temporal en un Mediator Node elegido al azar, y **muestra** un código QR con un enlace `almena://migrate`: esa clave como `did:key`, el buzón y su caducidad, de pocos minutos ([registros, 7](../framework/registries.md)).
+   2. **Claves.** El dispositivo antiguo lo escanea, pide la verificación local del usuario y deja en ese buzón un `migrate-hello` con su propia clave pública híbrida efímera (`ALM-MLKEM768-P256`) y un buzón temporal suyo. Va cifrado con `ECDH-ES+A256KW` para la clave del QR, que no tiene sitio para una clave híbrida; no lleva nada secreto ([criptografía, 3](../cryptography/index.md)). El dispositivo nuevo responde con un `migrate-key`, cifrado para la clave híbrida del antiguo, con su propia clave pública híbrida efímera.
+   3. **Código corto.** Ambos muestran un **código de seis cifras**: los 4 primeros bytes, leídos como entero big-endian, del SHA-256 del JCS de `{"new": <clave híbrida del nuevo>, "old": <clave híbrida del antiguo>, "qr": <did:key del QR>}` (las claves como `pub` en base64url), módulo 1.000.000 y escrito con ceros a la izquierda. La persona MUST compararlos y confirmar en el dispositivo antiguo antes de que se envíe nada más.
+   4. **Datos.** El dispositivo antiguo envía un `migrate-data`, cifrado para la clave híbrida del nuevo, con la semilla, los mediadores del perfil y, por cada relación, el did:keri de la entidad, su buzón, las referencias a las emisiones de sus credenciales, sus recibos (con sus sales) y sus permisos de token activos. Las claves de titular, las claves de gestor y las copias de las credenciales nunca viajan (punto 6).
+   5. **Fin.** El dispositivo nuevo confirma con un `migrate-done`. Desde ese momento, el antiguo MUST dejar de recoger mensajes y de presentar credenciales y MUST borrar la semilla, las claves y los datos. El nuevo vuelve a derivar las claves de relación y pide a cada emisor sus propias copias con `refill`.
+   6. **Mensajes.** Son JWE con los algoritmos de [registros, 5](../framework/registries.md) cuyo texto en claro es JSON con `type` `urn:almena:msg:migration:1.0:<mensaje>`, entregados en cada buzón temporal como mensajes DIDComm de reenvío. Nada pasa por un fichero.
 4. **Sin terceros.** En ningún caso las claves pueden quedar en claro fuera del dispositivo de la persona. Pasar las claves a un dispositivo nuevo no afecta a F2: no publica nada.
-5. **Entre plataformas distintas.** La sincronización de cada plataforma solo funciona dentro de su ecosistema. Entre plataformas distintas se usa la **transferencia directa** del punto 3. En la v2026-12-beta **no hay sincronización propia de Almena** entre plataformas: basta la transferencia directa, y como las credenciales son del dispositivo, solo se mueven la semilla y los datos de la persona. Una sincronización propia y el uso de varios dispositivos a la vez quedan como mejoras futuras.
+5. **Entre plataformas distintas.** La sincronización de cada plataforma solo funciona dentro de su ecosistema. Entre plataformas distintas se usa la **migración por código QR** del punto 3. En la v2026-12-beta **no hay sincronización propia de Almena** entre plataformas: basta la migración, y como las credenciales son del dispositivo, solo se mueven la semilla y los datos de la persona. Una sincronización propia y el uso de varios dispositivos a la vez quedan como mejoras futuras.
 6. **Gestores.** Las claves de gestor y las credenciales de gestor **no** se sincronizan ni se transfieren: el dispositivo nuevo obtiene las suyas (sección "Claves de gestor").
 
-```mermaid title="Cambiar de dispositivo por transferencia directa"
+```mermaid title="Cambiar de dispositivo por migración con código QR"
 sequenceDiagram
     %% kinds: N=wallet O=wallet
     actor P as Persona
@@ -104,7 +105,7 @@ sequenceDiagram
     loop Cada credencial
         N->>N: Pide al emisor sus propias copias (refill)
     end
-    O->>O: Deja de recoger mensajes y de presentar credenciales
+    O->>O: Deja de recoger mensajes y de presentar credenciales, y borra sus datos
 ```
 
 ### Semilla de una persona
@@ -120,7 +121,7 @@ sequenceDiagram
 2. **Lotes.** Cada credencial se emite en un lote de **10 copias**, cada una con su clave de titular. La wallet usa una copia distinta en cada presentación, para que dos verificadores no puedan relacionarlas por la clave. Cuando quedan **menos de 3**, la wallet pide más al emisor automáticamente. Si se agotan y el emisor no responde, la wallet SHOULD avisar a la persona antes de reutilizar una copia. La credencial de gestor es la excepción: se emite en una sola copia (sección "Credencial de gestor").
 3. **Presentación.** La wallet presenta la copia con un **Key Binding JWT** firmado con su clave de titular, que incluye el `nonce` y la audiencia (`aud`) del verificador. Así el verificador sabe que quien presenta tiene la clave y que la presentación es para él, y no puede reutilizarla con otro.
 4. **Contra el tráfico de credenciales.**
-   1. Las claves de titular MUST vivir en el **chip seguro** del dispositivo, no ser exportables y exigir **huella o PIN** en cada presentación. Copiar la credencial a otro dispositivo no sirve sin la clave.
+   1. Si el dispositivo tiene chip seguro, las claves de titular MUST vivir en ese **chip seguro**, no ser exportables y exigir **huella o PIN** en cada presentación. Copiar la credencial a otro dispositivo no sirve sin la clave. Un dispositivo sin chip seguro sigue el punto 3.
    2. **Poscuántico.** Si el chip admite ML-DSA, las claves de titular MUST ser compuestas **ML-DSA-65 + ES256**; si no, ES256 ([criptografía](../cryptography/index.md)). Todas las copias de un lote usan el mismo algoritmo.
    3. **Sin chip seguro.** Si el dispositivo no tiene chip seguro, la wallet MAY guardar las claves de titular en un almacén cifrado de software, avisando a la persona de que es menos seguro. La wallet MUST declararlo al pedir la credencial, y cada verificador decide si lo acepta (P10). Un dispositivo así MUST NOT guardar **claves de gestor ni credenciales de gestor**: para ser gestora, la persona necesita un dispositivo con chip seguro.
    4. **Dónde están las claves.** En cada `request` de emisión y en cada `refill`, la wallet declara dónde guarda las claves de titular: `hardware` (el chip seguro) o `software` (`holder_key_storage`, [protocolos](../protocols/index.md)). El emisor lo escribe en cada copia en un claim que siempre se muestra, y MAY negarse a emitir con `software`; para una credencial de gestor MUST negarse. El verificador lo ve y decide (P10). Es una declaración, no una prueba: una wallet manipulada podría mentir ([modelo de amenazas, T-19](../framework/threat-model.md)). Una prueba firmada por quien publica la wallet queda para una versión posterior. El algoritmo no necesita declaración: se ve en la propia clave de titular (`cnf`) y en el Key Binding JWT.
@@ -148,35 +149,10 @@ sequenceDiagram
 ### Recuperación de una persona
 
 1. **Por defecto, la sincronización de la plataforma.** Si la wallet guardó la semilla y los datos en la sincronización de la plataforma (sección "Cambio de dispositivo"), el dispositivo nuevo los recupera de ahí.
-2. **Contactos de confianza (segunda vía).** Una wallet MAY ofrecer recuperación social:
-   1. La semilla se reparte con **Shamir en 5 partes**, de las que bastan **3**, entre contactos de confianza (guardianes) que elige la persona.
-   2. Antes de aprobar, cada guardián MUST verificar a la persona **fuera de banda**, en persona o por llamada.
-   3. La recuperación tiene una **espera de 48 horas** que el dispositivo antiguo de la persona, si aún lo tiene, puede **cancelar**.
-   4. Un guardián solo sabe que guarda una parte; no ve las relaciones ni los datos de la persona.
-3. **Kit de recuperación (opcional).** Para usuarios avanzados, la wallet MAY mostrar la semilla como palabras **BIP39**.
-4. **Datos.** Con la sincronización de la plataforma, la wallet recupera también sus datos y pide a cada emisor **copias nuevas** de sus credenciales, porque las claves de titular no se recuperan. Con los guardianes o el kit de recuperación solo se recupera la semilla: la persona recupera cada relación volviendo a contactar con la entidad (sección "Semilla de una persona", punto 4).
+2. **Kit de recuperación (opcional).** Para usuarios avanzados, la wallet MAY mostrar la semilla como **24 palabras BIP39** (lista en inglés). Las palabras codifican directamente los 32 bytes de la semilla como entropía BIP39, con su suma de control: MUST NOT pasar por el PBKDF2 de BIP39 ni llevar frase de paso, y los 32 bytes recuperados son la propia semilla de SLIP-10 ([criptografía, 5](../cryptography/index.md)).
+3. **Contactos de confianza: futuro.** La recuperación con guardianes entre los que se reparte la semilla no forma parte de la v2026-12-beta, porque necesita comunicación entre personas, que también queda para más adelante ([la red, 6.0](../framework/network.md)).
+4. **Datos.** Con la sincronización de la plataforma, la wallet recupera también sus datos y pide a cada emisor **copias nuevas** de sus credenciales, porque las claves de titular no se recuperan. Con el kit de recuperación solo se recupera la semilla: la persona recupera cada relación volviendo a contactar con la entidad (sección "Semilla de una persona", punto 4).
 5. **Papel de gestor.** Las claves de gestor no se recuperan con la semilla. A un gestor que pierde su dispositivo lo vuelven a añadir los demás gestores con una rotación o, si no llegan al umbral, con la clave de respaldo de la entidad, y la entidad le emite una credencial de gestor nueva (sección "Claves de gestor").
-
-```mermaid title="Recuperación con guardianes (3 de 5)"
-sequenceDiagram
-    %% kinds: W=wallet O=wallet
-    actor P as Persona (teléfono nuevo)
-    participant W as Wallet nueva
-    actor G as Guardianes (3 de 5)
-    participant O as Dispositivo antiguo
-    P->>W: Inicia la recuperación
-    W->>G: Pide a cada guardián su parte
-    G->>P: Verifican a la persona por otro canal (en persona o por teléfono)
-    G->>W: Cada uno aprueba y envía su parte
-    W->>O: Aviso: recuperación en curso
-    Note over W,O: Espera de 48 horas, que el dispositivo antiguo puede cancelar
-    alt No se cancela
-        W->>W: Reconstruye la semilla con 3 partes
-        W->>P: Semilla recuperada: vuelve a contactar con cada entidad para recuperar cada relación
-    else Se cancela desde el dispositivo antiguo
-        W->>P: Recuperación detenida
-    end
-```
 
 ### Entrada de interacciones: QR y enlaces profundos
 
@@ -232,8 +208,12 @@ El inicio de sesión reutiliza el [flujo de verificación](../protocols/index.md
 
 1. **Se firman en la wallet.** Toda operación que requiera la aprobación de un gestor (publicar un formulario, un evento del KEL o una versión nueva de la configuración de la entidad, añadir un gestor, las operaciones que cubra el flujo de aprobación de la entidad) se prepara en la consola y el nodo de entidad la envía a la wallet de cada gestor que deba aprobarla, por su relación ([protocolos](../protocols/index.md)).
 2. **Lo que ve el gestor.** La wallet MUST mostrar al gestor, en lenguaje sencillo, la entidad, la operación y sus consecuencias, y MUST exigir una verificación local del usuario antes de firmar.
-3. **Flujo de aprobación.** Cada entidad configura su propio flujo: un gestor concreto puede actuar solo (1 de N) o la aprobación puede ser mancomunada, con el número que la entidad decida. No hay mínimo impuesto. Cada entidad es responsable de gestionar bien las altas y bajas de gestores para no bloquearse. La consola SHOULD avisar, sin impedirlo, cuando una baja dejaría a los gestores restantes sin poder alcanzar el umbral, algo que entonces solo arreglaría la clave de respaldo (sección "Claves de gestor").
-4. **Auditoría.** Cada aprobación queda en la auditoría interna de la entidad, firmada por el gestor que la dio ([la red, 7.2](../framework/network.md)).
+3. **Dos capas.** Lo que necesita una operación depende de lo que toca:
+   1. **Umbral del KEL.** Los eventos del KEL (rotaciones, recuperación y cada versión nueva de la configuración de la entidad, y por tanto añadir o quitar gestores y cambiar el propio flujo de aprobación) siempre necesitan el umbral M de N del KEL ([red, 6.4.2](../framework/network.md)).
+   2. **Flujo de aprobación.** Las demás operaciones ([interfaz, 10.3](../interface/index.md)) siguen el **flujo de aprobación** de la entidad, que forma parte de la configuración de la entidad: es público, está sellado en el KEL y solo cambia con el umbral del KEL. Para cada código de operación, el flujo dice qué gestores pueden aprobarla (por su clave en el KEL, o cualquiera de ellos) y cuántas aprobaciones necesita. MAY tener también una regla para abrir una sesión de consola (sección "Inicio de sesión en la consola"). Una operación sin regla necesita el umbral del KEL. No hay mínimo impuesto: una regla puede dejar que un gestor concreto actúe solo (1 de N).
+   3. **Comprobación.** El nodo de entidad MUST ejecutar una operación solo cuando las aprobaciones recibidas cumplan la regla de la configuración vigente, y la consola MUST mostrar qué regla se aplica antes de enviarla.
+4. **Responsabilidad.** Cada entidad es responsable de gestionar bien las altas y bajas de gestores para no bloquearse. La consola SHOULD avisar, sin impedirlo, cuando una baja dejaría a los gestores restantes sin poder alcanzar el umbral, algo que entonces solo arreglaría la clave de respaldo (sección "Claves de gestor").
+5. **Auditoría.** Cada aprobación queda en la auditoría interna de la entidad, firmada por el gestor que la dio ([la red, 7.2](../framework/network.md)).
 
 ### Credencial de gestor
 
@@ -245,14 +225,14 @@ El inicio de sesión reutiliza el [flujo de verificación](../protocols/index.md
 
 1. **Una clave por entidad.** Cada gestor tiene, en su dispositivo móvil y para cada entidad que gestiona, su propia **clave de gestor** en el almacén en hardware, con su clave de pre-rotación. Son las **claves de rotación KERI** de la entidad: firman los eventos del KEL y las aprobaciones del gestor. En la v2026-12-beta son ES256, porque CESR aún no define códigos para ML-DSA ([criptografía, 4](../cryptography/index.md)). MUST NOT sincronizarse, transferirse ni guardarse en un nodo o en la consola.
 2. **Una persona, un voto.** Cada gestor tiene una sola clave por entidad, así que cada uno cuenta como un voto en el umbral M de N del KEL.
-3. **Cambiar de dispositivo.** Una rotación del KEL sustituye la clave del dispositivo antiguo por la del nuevo. Sigue el **flujo de aprobación** de la entidad: si el gestor puede actuar solo, la aprueba desde el dispositivo antiguo; si la aprobación es mancomunada, la aprueban también los demás gestores necesarios. La clave antigua queda sin ningún poder de firma, y la entidad emite una credencial de gestor para el dispositivo nuevo y revoca la antigua.
-4. **Perder el dispositivo.** Si un gestor pierde su dispositivo, los demás retiran su clave con una rotación, según el flujo de aprobación, y añaden la nueva cuando la tenga. Si los gestores restantes no llegan al umbral, por ejemplo porque la entidad tiene un solo gestor, la entidad recupera el control con su **clave de respaldo**.
-5. **Clave de respaldo.** Existe para que una entidad cuyos gestores no llegan al umbral no quede bloqueada para siempre. Usa el mecanismo de **reserva** de KERI: el KEL solo lleva su hash, entre las claves siguientes, con peso suficiente para hacer por sí sola una rotación, y las rotaciones normales la mantienen en reserva sin revelarla (rotación parcial). No está entre las claves vigentes, así que no firma nada en el día a día.
-   1. **Creación.** La consola MUST generarla en el alta de la entidad y mostrarla una sola vez como una **hoja para imprimir**: el nombre y el AID de la entidad, su clave privada como **24 palabras BIP39** (lista en inglés) y un QR con el AID y las palabras, separados por espacios. La consola MUST NOT guardarla y, antes de terminar, MUST explicar al gestor que quien tenga la hoja puede tomar el control de la entidad, así que hay que guardarla como una frase de recuperación, y pedirle que confirme que la ha guardado.
+3. **Cambiar de dispositivo.** Una rotación del KEL sustituye la clave del dispositivo antiguo por la del nuevo. Necesita el **umbral del KEL**: si el umbral es 1, el gestor la aprueba solo desde el dispositivo antiguo; si no, la aprueban también los demás gestores necesarios. La clave antigua queda sin ningún poder de firma, y la entidad emite una credencial de gestor para el dispositivo nuevo y revoca la antigua.
+4. **Perder el dispositivo.** Si un gestor pierde su dispositivo, los demás retiran su clave con una rotación, con el umbral del KEL, y añaden la nueva cuando la tenga. Si los gestores restantes no llegan al umbral, por ejemplo porque la entidad tiene un solo gestor, la entidad recupera el control con su **clave de respaldo**.
+5. **Clave de respaldo.** Existe para que una entidad cuyos gestores no llegan al umbral no quede bloqueada para siempre. Usa el mecanismo de **reserva** de KERI: el KEL solo lleva su hash, entre las claves siguientes, con peso suficiente para hacer por sí sola una rotación, y las rotaciones normales la mantienen en reserva sin revelarla (rotación parcial). No está entre las claves vigentes, así que no firma nada en el día a día. **Umbrales:** el umbral vigente `kt` es M, sin pesos, sobre las claves de los gestores; el umbral siguiente `nt` es ponderado, con `"1/M"` para la clave siguiente de cada gestor y `"1"` para la clave de respaldo, así que pueden rotar M gestores o la clave de respaldo sola. Cada rotación que cambia los gestores o M recalcula ambos.
+   1. **Creación.** La consola MUST generarla en el alta de la entidad y mostrarla una sola vez como una **hoja para imprimir**: el nombre y el AID de la entidad, su clave privada como **24 palabras BIP39** (lista en inglés), que codifican directamente sus 32 bytes como entropía BIP39, sin PBKDF2 ni frase de paso; esos bytes, leídos como entero big-endian, son la clave privada P-256, y la consola MUST generar otra si no está entre 1 y n − 1 y un QR con el AID y las palabras, separados por espacios. La consola MUST NOT guardarla y, antes de terminar, MUST explicar al gestor que quien tenga la hoja puede tomar el control de la entidad, así que hay que guardarla como una frase de recuperación, y pedirle que confirme que la ha guardado.
    2. **Uso.** Quien tiene la hoja abre la consola en **modo de recuperación** (sección "Inicio de sesión en la consola"), inicia sesión con su wallet y da la hoja a la consola, con la cámara o escribiendo las palabras. La wallet genera una clave de gestor nueva. La consola prepara una **rotación de recuperación** que quita las claves que la persona indique (las perdidas, o las de un atacante), añade la nueva y fija una clave de respaldo nueva; la persona la aprueba en su wallet y la consola la firma con la hoja. La hoja usada queda sin ningún poder de firma, la consola muestra la hoja nueva para imprimir y no guarda ninguna de las dos, y la entidad emite a la persona su credencial de gestor. Si la entidad también ha perdido sus nodos, la persona elige uno nuevo como en el alta, y la misma rotación sella la configuración nueva ([la red, 6.4.2](../framework/network.md)).
-   3. **Hoja perdida o robada.** Los gestores la sustituyen por una hoja nueva con una rotación, según el flujo de aprobación. Si pudo ser robada, SHOULD hacerlo en el acto: quien la use primero toma el control de la entidad.
-   4. **Retirada.** Una entidad con varios gestores MAY quitar la clave de respaldo con una rotación, según su flujo de aprobación. La consola SHOULD avisar de que, sin ella, si los gestores no llegan al umbral la entidad queda bloqueada para siempre.
-6. **Poscuántico.** Mientras el KEL solo admita claves P-256, la pre-rotación protege el control de la entidad ([criptografía, 4](../cryptography/index.md)). Una versión posterior permitirá claves de gestor ML-DSA y exigirá al menos una firma poscuántica en cada aprobación.
+   3. **Hoja perdida o robada.** Los gestores la sustituyen por una hoja nueva con una rotación, con el umbral del KEL. Si pudo ser robada, SHOULD hacerlo en el acto: quien la use primero toma el control de la entidad.
+   4. **Retirada.** Una entidad con varios gestores MAY quitar la clave de respaldo con una rotación, con el umbral del KEL. La consola SHOULD avisar de que, sin ella, si los gestores no llegan al umbral la entidad queda bloqueada para siempre.
+6. **Poscuántico.** Mientras el KEL solo admita claves P-256, la pre-rotación protege las rotaciones pero no lo que firman las claves vigentes; ese riesgo se acepta en la v2026-12-beta ([criptografía, 4](../cryptography/index.md)). Una versión posterior permitirá claves de gestor ML-DSA y exigirá al menos una firma poscuántica en cada aprobación.
 
 ### Alta de una entidad (*onboarding*)
 
@@ -262,8 +242,8 @@ El inicio de sesión reutiliza el [flujo de verificación](../protocols/index.md
 4. La wallet de la persona genera su **clave de gestor** y su clave de pre-rotación para la entidad nueva.
 5. La consola genera la **clave de respaldo** de la entidad y muestra su hoja para imprimir (sección "Claves de gestor").
 6. La consola asigna a la entidad **3 mediadores al azar** del directorio de nodos ([la red, 6.1](../framework/network.md)). No pide testigos, porque Almena no los usa ([la red, 1.2](../framework/network.md)).
-7. La consola prepara la primera **configuración de la entidad**, con el nodo de entidad, sus claves y sus mediadores ([la red, 6.4.2](../framework/network.md)), y el **evento de inicio** KERI: su AID, la clave de gestor, el compromiso de pre-rotación, el hash de la clave de respaldo y el sello de esa configuración. El gestor lo firma en su wallet y el nodo de entidad publica los dos.
-8. Al firmar el evento de inicio, la wallet abre su relación con la nueva entidad: deriva su did:peer:4 y envía un `request` de la credencial de gestor. La entidad emite al gestor fundador su **credencial de gestor** por esa relación.
+7. La consola prepara el **evento de inicio** KERI: la clave de gestor, el compromiso de pre-rotación y el hash de la clave de respaldo, sin ningún sello. Con el AID que resulta de él, prepara la primera **configuración de la entidad**, con el nodo de entidad, sus claves y sus mediadores, y el **evento siguiente del KEL**, que lleva el sello de esa configuración ([la red, 6.4.2](../framework/network.md)). El gestor firma los dos eventos en su wallet con una sola aprobación, y el nodo de entidad publica el KEL y la configuración.
+8. Al firmar esos eventos, la wallet abre su relación con la nueva entidad: deriva su did:peer:4 y envía un `request` de la credencial de gestor. La entidad emite al gestor fundador su **credencial de gestor** por esa relación.
 9. La verificación por Almena Trust es un paso posterior y aparte.
 
 ```mermaid title="Alta de una entidad"
@@ -284,9 +264,9 @@ sequenceDiagram
     C->>M: Hoja de la clave de respaldo para imprimir (la consola no la guarda)
     M->>C: Confirma que la ha guardado
     C->>R: Lee el directorio de nodos y asigna 3 mediadores al azar
-    C->>W: Evento de inicio para firmar
+    C->>W: Evento de inicio y evento que sella la configuración, para firmar
     M->>W: Aprueba (biometría o PIN)
-    W->>N: Evento de inicio firmado
+    W->>N: Los dos eventos, firmados
     N->>R: Publica el KEL y la configuración
     W->>N: request: credencial de gestor (abre la relación)
     N->>W: issue: credencial de gestor
@@ -350,11 +330,10 @@ La sencillez para personas no técnicas es lo primero (P2), y eso incluye a las 
 
 La visión general está en el [modelo de amenazas](../framework/threat-model.md).
 
-- **Teléfono perdido o robado.** Toda operación sensible pide biometría o PIN, y las claves no salen del chip. La persona recupera con la sincronización de la plataforma o con sus guardianes, y pide a los emisores copias nuevas.
+- **Teléfono perdido o robado.** Toda operación sensible pide biometría o PIN, y las claves no salen del chip. La persona recupera con la sincronización de la plataforma o con su kit de recuperación, y pide a los emisores copias nuevas.
 - **Código de inicio de sesión de otra consola.** Un atacante podría mostrar a un gestor el QR de inicio de sesión de una consola que controla. La wallet SHOULD recordar al gestor que escanee solo códigos que se muestren en su propia pantalla. Aun así, esa consola solo podría leer y preparar; las aprobaciones se firman siempre aparte.
 - **La semilla en pantalla.** Cuando la wallet muestra la semilla (por ejemplo, como palabras BIP39), SHOULD avisar a la persona e impedir capturas de pantalla donde la plataforma lo permita.
 - **Pantalla de bloqueo.** Los avisos push van vacíos. La wallet SHOULD NOT mostrar datos personales en sus notificaciones en la pantalla de bloqueo.
-- **Guardianes.** Solo tienen una parte y no ven los datos de la persona. La verificación por otro canal es lo que impide que alguien se haga pasar por la persona.
 - **Ordenadores compartidos.** La consola no guarda nada tras la sesión, así que usarla en un ordenador ajeno no expone claves ni datos una vez cerrada la sesión.
 
 ## Preguntas abiertas

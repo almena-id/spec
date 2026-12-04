@@ -51,7 +51,6 @@ Fuentes en las que se apoya la especificación. Las referencias **normativas** s
 | [JSON Canonicalization Scheme (RFC 8785)](https://www.rfc-editor.org/rfc/rfc8785) | IETF | RFC informativa | Compromiso de un registro ([la red, 7.1.2](network.md)), documento del did:peer:4 ([criptografía, 5](../cryptography/index.md)) y configuración de la entidad ([la red, 1.1](network.md)). |
 | [SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md) | SatoshiLabs | Especificación | Derivación de las claves de relación sobre P-256. |
 | [BIP-0039](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) | Comunidad Bitcoin | Especificación | Kit de recuperación opcional (palabras de la semilla). |
-| A. Shamir, *How to share a secret*, Communications of the ACM, 1979 | — | Artículo | Recuperación con guardianes (3 de 5). |
 | [X25519 (RFC 7748)](https://www.rfc-editor.org/rfc/rfc7748) | IETF | Estándar | Parte clásica de los canales híbridos entre nodos. |
 
 ### 1.4. Red y transporte
@@ -60,6 +59,7 @@ Fuentes en las que se apoya la especificación. Las referencias **normativas** s
 |---|---|---|---|
 | [libp2p specifications](https://github.com/libp2p/specs) | Proyecto libp2p | Especificaciones | Transporte entre nodos, PeerId, circuit relays. |
 | P. Maymounkov y D. Mazières, *Kademlia: A Peer-to-peer Information System Based on the XOR Metric*, 2002 | — | Artículo | DHT y asignación de custodios. |
+| [HTTP Message Signatures (RFC 9421)](https://www.rfc-editor.org/rfc/rfc9421) y [Digest Fields (RFC 9530)](https://www.rfc-editor.org/rfc/rfc9530) | IETF | Estándares | Peticiones firmadas del canal de gestión ([interfaz, 10.1](../interface/index.md)). |
 | [Network Time Security (RFC 8915)](https://www.rfc-editor.org/rfc/rfc8915) | IETF | Estándar | Sincronización autenticada del reloj de los nodos. |
 | [HTTP Semantics (RFC 9110)](https://www.rfc-editor.org/rfc/rfc9110), [WebSocket (RFC 6455)](https://www.rfc-editor.org/rfc/rfc6455), [TLS 1.3 (RFC 8446)](https://www.rfc-editor.org/rfc/rfc8446) | IETF | Estándares | Transporte de los mediadores y de las rutas de lectura. |
 

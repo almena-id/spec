@@ -30,7 +30,7 @@ No se usa gRPC entre cliente y nodo.
 
 - La wallet obtiene su buzón para cada relación en **sus propios** mediadores ([la red, 6.1](../framework/network.md)) mediante **Coordinate Mediation 3.0**, al establecer la relación pairwise. Los mensajes para la entidad los entrega en los mediadores de la entidad.
 - El buzón es **por relación**: cada relación tiene el suyo, en uno de los 3 mediadores de la persona elegido al azar ([la red, 6.1](../framework/network.md)).
-- Al pedir el buzón, la wallet MAY declarar los datos de aviso de la sección 7.
+- Tras obtener el buzón, la wallet MAY declarar los datos de aviso de la sección 7 con un mensaje `push-set`.
 
 ### 3.1. Primer contacto
 
@@ -98,8 +98,9 @@ sequenceDiagram
 | `GET /1.0/status/{AID}/{número}` | Una lista de revocación (*Token Status List*) de un emisor, su versión más reciente ([la red, 1.2](../framework/network.md)). |
 | `GET /1.0/vct/{vct}` | Los metadatos de un tipo de credencial, su versión más reciente. |
 | `GET /1.0/records/{did}/{hash}` | Un registro de actividad, con los acuses de sus custodios (que muestran si llegó tarde). |
+| `GET /1.0/records/{did}/{node}/{seq}` | Cada registro distinto que guardan los custodios de esa posición de la cadena ([red, 7.1](../framework/network.md)): uno, o más de uno si la entidad cometió duplicidad. |
 | `GET /1.0/info` | Las versiones que soporta el nodo y su funcionalidad complementaria (sección 8). |
-| `GET /1.0/nodes` | El directorio de nodos, incluidos los Mediator Nodes para la asignación al azar. Cada ficha llega con los primeros acuses de sus custodios y las evidencias sobre ese nodo ([la red, 6.2.2 y 8.1](../framework/network.md)). |
+| `GET /1.0/nodes` | El directorio de nodos, de la copia local del nodo ([la red, 8.1](../framework/network.md)), incluidos los Mediator Nodes para la asignación al azar. Cada ficha llega con los primeros acuses de sus custodios y las evidencias sobre ese nodo ([la red, 6.2.2 y 8.1](../framework/network.md)). |
 
 - **De una referencia a una ruta.** Las credenciales y los enlaces citan los datos de la red por su hash o por su nombre ([la red, 1.2](../framework/network.md)), y la wallet los convierte en una ruta: el hash de un formulario va a `forms/{hash}`; el `status.uri` de una credencial, `urn:almena:data:status-list:1:<AID>:<número>`, va a `status/{AID}/{número}`; y un `vct` va a `vct/{vct}`, codificado para URL.
 - **Publicación de un registro.** Como única excepción a la solo lectura, todo nodo MUST aceptar `POST /1.0/records` con un registro de actividad firmado por una entidad, entregarlo a sus custodios y devolver sus acuses o el rechazo con su motivo. La wallet lo usa para publicar un recibo que la entidad no publicó ([la red, 7.1](../framework/network.md)).
@@ -111,7 +112,7 @@ sequenceDiagram
 Una wallet en un móvil no siempre está conectada. Para despertarla hace falta un aviso del sistema operativo. Esa dependencia externa está **aceptada** (ver [visión, 2.9](../framework/vision.md)), limitada a despertar a la wallet.
 
 - El aviso lo envía el **servicio de push de la wallet**, operado por **quien publica esa wallet** con un Almena Push Node ([la red, 6](../framework/network.md)).
-- Al pedir el buzón, la wallet MAY declarar una **URL de push**, que SHOULD ser una **URL opaca y única para cada relación**, al estilo de Web Push ([RFC 8030](https://www.rfc-editor.org/rfc/rfc8030)), que ya identifica el destino sin revelar nada más.
+- La wallet MAY declarar una **URL de push** a su mediador con un mensaje **`push-set`** (protocolo `push`, [registros, 2](../framework/registries.md)), firmado y cifrado como cualquier mensaje DIDComm para el mediador. Su cuerpo lleva el `mailbox` y la `push_url`, o ninguna `push_url` para quitarla. Coordinate Mediation 3.0 no tiene campo para ello, así que no se envía dentro de `mediate-request`. La wallet lo envía tras obtener el buzón y de nuevo cada vez que cambia la URL (por ejemplo, cuando el sistema operativo renueva su token de notificaciones); el mediador guarda solo la última. La URL SHOULD ser una **URL opaca y única para cada relación**, al estilo de Web Push ([RFC 8030](https://www.rfc-editor.org/rfc/rfc8030)), que ya identifica el destino sin revelar nada más.
 - La wallet MUST declarar solo URLs de servicios de push de **su propio publicador**.
 - La URL de push solo la conocen los **mediadores de la persona**. Cuando llega un mensaje al buzón, el mediador SHOULD enviar un aviso a esa URL.
 - La entidad **no ve la URL de push** ni sabe qué wallet usa la persona.
@@ -143,6 +144,8 @@ Wallet y nodo anuncian la versión y las capacidades que soportan (principio P9)
 | `not_found` | El dato no existe o no se ha encontrado. |
 | `unsupported_version` | La versión pedida no está soportada (sección 8). |
 | `quota_exceeded` | Se ha superado la cuota diaria de la entidad ([la red, 10](../framework/network.md)). |
+| `pow_required` | El mediador pide una prueba de trabajo; el error lleva el `challenge` y la dificultad ([la red, 10](../framework/network.md)). |
+| `mailbox_full` | El buzón ha alcanzado su tamaño o número máximo de mensajes pendientes ([la red, 10](../framework/network.md)). |
 | `rate_limited` | Demasiadas peticiones en poco tiempo. |
 | `mailbox_full` | El buzón ha alcanzado su capacidad. |
 | `clock_skew` | La hora se desvía más de lo permitido ([la red, 6.2.3](../framework/network.md)). |
@@ -161,10 +164,63 @@ La consola no guarda estado ([cliente](../client/index.md)): no guarda claves ni
 1. **Encontrar los nodos.** La consola resuelve el did:keri de la entidad, lee en su configuración qué nodos tiene vinculados y obtiene sus direcciones del directorio de nodos ([la red, 8.1](../framework/network.md)). A un nodo detrás de un Relay Node se llega en la dirección que le da el relay ([la red, 6.3](../framework/network.md)). Un nodo que aún no está vinculado se encuentra por el AID de su **código de vinculación** ([registros, 7](../framework/registries.md)), que su operador da a quien crea la entidad o añade el nodo.
 2. **Inicio de sesión.** El QR de inicio de sesión lleva la clave de sesión efímera de la consola y un **buzón temporal**, que la consola pide a un Mediator Node elegido al azar y abandona al terminar la sesión. La wallet entrega ahí la presentación de la credencial de gestor ([protocolos](../protocols/index.md)).
 3. **Sesión.** La consola presenta esa presentación al nodo de entidad, que MUST comprobarla (firma de la entidad, no revocada, `nonce`, audiencia) y abre una sesión ligada a la clave de sesión de la consola. Cada petición de la consola MUST ir firmada con esa clave. En el **modo de recuperación** de la consola ([cliente](../client/index.md)) no hay presentación: el nodo MUST aceptar en esa sesión solo una rotación de recuperación válida en el KEL de la entidad. **Vincular un nodo.** Para vincular un nodo que aún no lo está (en el **modo de creación**, o un nodo nuevo para una entidad existente), la consola presenta además el código de vinculación del nodo, que es el consentimiento de su operador; en el modo de creación es lo único que presenta. El nodo MUST aceptar cada código una sola vez y solo mientras no esté vinculado a ninguna entidad ([la red, 6.4](../framework/network.md)). Si la entidad exige aprobación para abrir sesiones ([cliente](../client/index.md)), el nodo solo abre la sesión cuando llega esa aprobación, y si no, responde `request_rejected`.
-4. **Transporte.** HTTPS para las peticiones y WebSocket sobre TLS para los cambios en vivo, cifrado de extremo a extremo entre la consola y el nodo, también a través de un Relay Node. El acuerdo de claves MUST ser híbrido, ML-KEM-768 con P-256 ([criptografía, 3](../cryptography/index.md)).
+4. **Transporte.** HTTPS para las peticiones y WebSocket sobre TLS para los cambios en vivo, con cada petición firmada y cada cuerpo cifrado de extremo a extremo con el perfil híbrido, de modo que ni un Relay Node ni nada que termine TLS pueda leerlos ni alterarlos (10.1).
 5. **Qué permite.** Leer los datos de la entidad y **preparar** operaciones. El nodo MUST NOT ejecutar una operación que requiera aprobación hasta tener las firmas de los gestores, que pide a sus wallets ([protocolos](../protocols/index.md)).
-6. **Rutas.** Las rutas de gestión llevan la versión, como las de lectura (sección 8), y **no** tienen acceso público: sin una sesión válida el nodo responde `unauthorized`.
+6. **Rutas.** Las rutas de gestión cuelgan de `/1.0/manage/` (10.2) y **no** tienen acceso público: sin una sesión válida el nodo responde `unauthorized`.
 7. **Varios nodos.** La consola MAY usar cualquiera de los nodos vinculados de la entidad que responda; si uno no responde, prueba con otro. Cómo se coordinan los nodos entre sí es interno de la entidad ([la red, 6.4.1](../framework/network.md)).
+
+### 10.1. Canal de gestión
+
+El canal solo usa HTTP, JOSE y HTTP Message Signatures; no añade criptografía propia.
+
+1. **Clave de gestión del nodo.** Todo nodo MUST generar en su primer arranque una clave de cifrado híbrida ML-KEM-768 + P-256 (`ALM-MLKEM768-P256`, [criptografía, 3](../cryptography/index.md)) y publicarla en su ficha como `management_key` ([la red, 8.1](../framework/network.md)). Es como una consola llega a un nodo, también a uno que aún no está vinculado a ninguna entidad. No depende de ninguna entidad y se rota con una versión nueva de la ficha.
+2. **Claves de la consola.** En cada sesión la consola genera dos claves efímeras, que solo guarda en memoria: la **clave de sesión** (ES256), que es la del QR de inicio de sesión, firma cada petición y se escribe como `did:key`; y la **clave de respuesta** (`ALM-MLKEM768-P256`), para la que el nodo cifra sus respuestas ([inventario de claves](../cryptography/keys.md)).
+3. **Cuerpos cifrados.** El cuerpo de cada petición y de cada respuesta es un JWE en serialización compacta, con `alg` `ALM-MLKEM768-P256`, `enc` `A256GCM` y tipo de medio `application/jose`: las peticiones se cifran para la clave de gestión del nodo y las respuestas para la clave de respuesta de la consola. El texto en claro es JSON.
+4. **Peticiones firmadas.** Cada petición va firmada con la clave de sesión con HTTP Message Signatures ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421)) y el algoritmo `ecdsa-p256-sha256`. La firma cubre al menos `@method`, `@target-uri` y `content-digest` ([RFC 9530](https://www.rfc-editor.org/rfc/rfc9530), sobre el cuerpo cifrado), y lleva los parámetros `created`, `nonce` y `keyid` (el `did:key` de la clave de sesión). El nodo MUST rechazar, con `invalid_signature`, una firma cuyo `created` difiera de su reloj en más de 5 minutos o cuyo `nonce` ya haya visto en esa sesión.
+5. **Cambios en vivo.** `GET /1.0/manage/events` abre un WebSocket; la petición de apertura va firmada como cualquier otra. Cada mensaje que el nodo envía por él es un JWE para la clave de respuesta con un cambio: una operación que cambia de estado, una solicitud recibida o un registro nuevo.
+6. **Errores.** Problem Details ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) con los códigos de la sección 9. Antes de que haya sesión, el error viaja en claro y solo lleva el código; dentro de una sesión va cifrado como cualquier otra respuesta.
+
+### 10.2. Rutas de gestión
+
+Cuelgan de la URL de lectura del nodo, como las rutas de lectura (sección 6).
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /1.0/manage/sessions` | Abre una sesión (abajo). Es la única ruta de gestión que no necesita sesión. |
+| `DELETE /1.0/manage/sessions/current` | Termina la sesión. |
+| `GET /1.0/manage/entity` | El estado de la entidad: su KEL, su configuración vigente y sus gestores. |
+| `GET /1.0/manage/{collection}` | Lee el almacén de la entidad, paginado con `?after=<id>`. Colecciones: `requests` (solicitudes recibidas y su estado), `relationships`, `credentials` (emitidas y en posesión), `forms`, `records` (sus registros de actividad con sus recibos) y `audit` (la auditoría interna). Cada elemento lleva su id, su estado y el objeto original (el mensaje DIDComm, la SD-JWT VC, el JWS del registro…). |
+| `POST /1.0/manage/operations` | Prepara una operación de 10.3. El nodo responde con su id y, si necesita aprobación, envía los mensajes `approval-request` ([protocolos](../protocols/index.md)). |
+| `GET /1.0/manage/operations/{id}` | El estado de una operación: `pending`, `done`, `rejected` o `expired`, con las aprobaciones recibidas. |
+| `GET /1.0/manage/events` | WebSocket de cambios en vivo (10.1). |
+
+**Apertura de sesión.** El cuerpo de `POST /1.0/manage/sessions` lleva `mode` (`manager`, `create` o `recover`), las claves públicas `session_key` y `reply_key` y:
+
+- en modo `manager`, las presentaciones de la credencial de gestor que entregó la wallet (punto 2 de esta sección), cuyo Key Binding JWT tiene como `aud` el `did:key` de la clave de sesión;
+- en modo `create`, y para vincular un nodo nuevo, el `binding_code` del nodo;
+- en modo `recover`, nada más: el nodo solo acepta la operación `kel.recover` (punto 3).
+
+El nodo MUST comprobar que la `session_key` del cuerpo es la clave que firma la petición. Responde con el id de la sesión, la entidad (si ya la hay) y la caducidad por inactividad.
+
+### 10.3. Operaciones de gestión
+
+El `type` de `POST /1.0/manage/operations` y lo que lleva su `content`. El mismo código va en el `approval-request` que reciben los gestores ([protocolos, gestión de entidades](../protocols/index.md)). Qué operaciones necesitan aprobación, y de quién, depende del flujo de aprobación de la entidad, guardado en su configuración; `config.update`, `kel.rotate`, `kel.recover`, `manager.remove` y `entity.create` son eventos del KEL y siempre necesitan el umbral del KEL ([cliente, Aprobaciones](../client/index.md)).
+
+| Código | Operación | `content` |
+|---|---|---|
+| `form.publish` | Publica una versión nueva de un formulario. | El documento del formulario, sin la firma. |
+| `form.withdraw` | Quita un formulario de la ficha del directorio. | El código del formulario. |
+| `vct.publish` | Publica una versión de los metadatos de un tipo de credencial. | Los metadatos. |
+| `request.respond` | Responde a una solicitud de un titular. | El hilo de la solicitud y la respuesta: `issue` (con los datos de la credencial), `result` o `reject` (con un motivo opcional). |
+| `counter.contact` | Inicia un intercambio en el mostrador. | El enlace `almena://contact` escaneado y el hash del formulario. |
+| `credential.revoke` | Revoca una credencial o un permiso de token. | La referencia a la emisión o al permiso, y un motivo opcional. |
+| `manager.invite` | Crea una invitación de gestor. | Un nombre o rol opcional; el nodo devuelve el enlace `almena://invite`. |
+| `manager.remove` | Quita a un gestor. | La clave del gestor en el KEL. |
+| `config.update` | Versión nueva de la configuración de la entidad. | Los cambios: nodos, claves de uso diario, mediadores y flujo de aprobación. |
+| `kel.rotate` | Rotación KERI (gestores o clave de respaldo). | Las claves nuevas, los umbrales y los resúmenes de las claves siguientes. |
+| `kel.recover` | Rotación de recuperación con la clave de respaldo (solo en modo `recover`). | El evento de rotación, firmado con la clave de respaldo. |
+| `entity.create` | Alta de la entidad (solo en modo `create`). | Los mediadores y el resumen de la clave de respaldo; el nodo prepara el evento de inicio y el evento que sella la primera configuración ([cliente, alta de una entidad](../client/index.md)). |
+| `incident.publish` | Publica un aviso de incidente. | El aviso ([incidentes, 6](../framework/incidents.md)). |
 
 ## 11. Consideraciones de seguridad y privacidad
 

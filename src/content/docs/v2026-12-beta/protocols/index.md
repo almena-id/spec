@@ -27,7 +27,7 @@ The steps to find the entity, check its identity and choose the form are in the 
 **No prior handshake.** There is no prior exchange to create the connection: the relationship is born with the first message, which is already the form request.
 
 1. The first message MUST carry the person's **full did:peer:4** and their **mailbox** (so that the entity can reply), the reference to the form version, the filled-in fields, the attachments and the person's signature.
-2. The relationship exists from the moment the entity **responds**, with the credential or with a rejection. At that moment the entity MUST write the `relationship.created` record ([network, 7.1.1](../framework/network.md)).
+2. The relationship exists from the moment the entity gives its **final response** to the first complete `request` (the one that carries the presentations, if the form asks for them): `issue`, `result` or a rejection. Intermediate messages (`ack`, `presentation-request`) do not create it. The same rule applies at a counter. At that moment the entity MUST write the `relationship.created` record ([network, 7.1.1](../framework/network.md)).
 3. If the entity does not respond, there is no relationship and no record, and the wallet SHOULD tell the person.
 
 **While it is being processed.**
@@ -142,7 +142,7 @@ sequenceDiagram
 1. The QR code carries a **single-use contact code**, an `almena://contact` link with a temporary key, a mailbox and its expiry ([registries, 7](../framework/registries.md)), not the relationship identifier, because the wallet does not yet know which entity will scan it. It expires after a few minutes. Showing it is the person's consent for that entity to write to them.
 2. The manager scans it with the computer's camera from the **entity console**, signed in to the entity they represent, and the entity node sends its first message to that contact code: a `presentation-request` with the form and its one-time code, signed by the entity. The QR code only carries a P-256 key, so that first message MUST NOT carry personal data. Everything is hybrid from the wallet's reply onwards ([cryptography](../cryptography/index.md)).
 3. The wallet checks the entity's identity (Almena Trust) and shows the person who it is; the person MAY reject it. If the person accepts, the wallet answers with the `request` of that form, in the same thread and from its stable did:peer:4 for that entity, and discards the contact code. If the relationship is new, that `request` is its first message (section "First contact"); if it already existed, it continues (one relationship per entity).
-4. If there was no relationship, it exists when the person accepts, and at that moment the entity writes `relationship.created`; if it already existed, no new record is written. From there the exchange follows the normal flow.
+4. If there was no relationship, it exists when the entity gives its final response to that `request`, as in any first contact (section "First contact"), and that response carries the receipt of `relationship.created`; if it already existed, no new record is written. From there the exchange follows the normal flow.
 
 ```mermaid title="In person, at a counter: the person shows a QR code"
 sequenceDiagram
@@ -160,8 +160,7 @@ sequenceDiagram
     alt The person accepts
         W->>E: request in the same thread, from its stable did:peer:4
         W->>W: Discards the contact code
-        Note over E: Writes relationship.created (unless the relationship already existed)
-        Note over W,E: The exchange follows the normal flow
+        Note over W,E: The exchange follows the normal flow; the final response creates the relationship (unless it already existed)
     else The person rejects
         W->>W: Discards the contact code (no relationship)
     end
@@ -481,6 +480,7 @@ If the entity does not accept, in an issuance or in a verification, it responds 
 
 1. **`token-request`** (wallet → bank): the merchant (its did:keri), the bank credential the person chose and, if the person wishes, an end date for the permission. The bank responds with an `issue` that carries the token, the receipt of `token.issued` and a reference to the permission.
 2. **Delivery to the merchant:** no new message. The wallet sends the token inside the `request` with which it answers the merchant's request for a means of payment. The token travels **without a Key Binding JWT**, because its holder is the merchant, and the nonce does not apply to it. The merchant MUST check the bank's signature, that the type is the token type, that `cnf` is its own did:keri and that it is not revoked. Possession is proven when collecting: `token-redeem` is signed by the merchant's did:keri. Other credentials in the same `request` keep their Key Binding JWT with the nonce.
+   - **Deviation from the usual SD-JWT VC profile.** The token's `cnf` carries the merchant's did:keri in `kid` (RFC 7800 allows any identifier there), not a key, so the merchant can rotate its keys without the token losing validity. Holder binding is therefore not proven with a Key Binding JWT but with the signature of `token-redeem` or `token-renew`, made with one of the merchant's `#holder-<n>` keys; the bank MUST resolve the merchant's did:keri with the Almena profile ([network, 6.4.2](../framework/network.md)) and check that the key was current when it signed. A generic SD-JWT VC library does not validate this binding by itself.
 3. **`token-revoke`** (wallet → bank): the reference to the permission. The bank confirms with an `ack` that carries the receipt of `token.revoked`.
 4. **`token-renew`** (merchant → bank): the current token. The bank responds with an `issue` carrying the new token and the receipt of `token.issued`. If the permission is no longer in force, it responds with a problem report `credential_revoked`.
 5. **`token-redeem`** (merchant → bank): the token, the amount and the concept of the charge. The bank responds with a `result` and the receipt of `token.redeemed`, or rejects it with `request_rejected`. How the payment is executed is the bank's business (P10). No nonce is needed: the message is signed by the merchant's did:keri, and the bank MUST reject a message it has already received (same `id`).
@@ -495,8 +495,25 @@ The reference to the incident notice published on the network and the list of is
 
 ### Fields of the management messages
 
-1. **`approval-request`** (entity → manager): the operation (type and content, for example the form version or the KEL event to sign), a description in plain language of what it changes, who else has to approve and until when it can be approved.
-2. **`approval`** (manager → entity): the thread of the `approval-request`, the decision (approve or reject) and, if it approves, the signature with their manager key over the operation. For a KEL event, the signature is the one KERI requires for that event.
+1. **`approval-request`** (entity → manager):
+
+| Field | Required | Content |
+|---|---|---|
+| `approval_id` | MUST | Unique identifier of the approval, chosen by the entity node. |
+| `entity` | MUST | The entity's did:keri. |
+| `operation` | MUST | The operation code ([interface, 10.3](../interface/index.md)). |
+| `content` | MUST | The `content` of the operation, as the console prepared it. |
+| `event` | for a KEL event | The KEL event to sign, serialized in CESR. |
+| `expires` | MUST | Until when it can be approved (UTC). |
+| `digest` | MUST | SHA-256 in base64url, without padding, of the JCS of the object with `approval_id`, `entity`, `operation`, `content`, `event` (if there is one) and `expires`. |
+| `summary` | MUST | A description in plain language of what it changes. |
+| `rule` | MUST | The rule that applies (the KEL threshold, or the rule of the approval flow) and who else has to approve ([client, Approvals](../client/index.md)). |
+
+2. **`approval`** (manager → entity): goes in the thread of the `approval-request` and carries:
+   1. **`jws`** (MUST): a compact JWS signed with the manager key (`alg` `ES256`, `typ` `urn:almena:approval:1`, `kid` the manager's public key as it appears in the KEL, in CESR). Its payload carries `approval_id`, `entity`, `operation`, `digest`, `decision` (`approve` or `reject`) and `iat`. A rejection is signed too.
+   2. **`event_signature`** (if the decision is `approve` and there is an `event`): the manager's indexed signature over the KEL event, in CESR, which is the one KERI requires for that event.
+
+**Checks.** The wallet MUST recompute `digest` and reject the request if it does not match or if `expires` has passed. What it shows the manager MUST come from `operation`, `content` and `event`, not only from `summary`, which the node writes. If there is an `event`, the wallet MUST check that it is the one `content` describes and that it extends the entity's current KEL. The entity node MUST check each `jws` against the manager's key in the current KEL and MUST keep it in the internal audit log, together with the `approval-request` it answers ([network, 7.2](../framework/network.md)).
 3. **`session-end`** (manager → entity): the console session to end (the session key it used).
 
 Console sign-in uses the out-of-band `presentation-request` and `request` messages of the exchange, with the additional fields of the console's session key and temporary mailbox.

@@ -23,15 +23,14 @@ Almena quiere proteger los datos durante décadas, así que se prepara para orde
 | **Firma clásica** | **ES256** (ECDSA sobre P-256, SHA-256) | MUST soportarla todo el mundo. |
 | **Firma híbrida** | Firma compuesta **ML-DSA-65 + ES256** (ML-DSA, FIPS 204), con la construcción del borrador del IETF (sección 4) | MUST verificarla todo el mundo; quién firma con ella está en la sección 4. |
 | **Cifrado del contenido** | **A256GCM** | MUST. |
-| **Establecimiento de claves** | KEM híbrido **ML-KEM-768 + P-256** (FIPS 203) con **HPKE**, con la construcción del borrador del IETF (sección 3) | MUST para todo acuerdo de claves (sección 3). |
+| **Establecimiento de claves** | KEM híbrido **ML-KEM-768 + P-256** (FIPS 203) con **HPKE**, con la construcción del borrador del IETF (sección 3) | MUST para todo acuerdo de claves, salvo los tres QR de la sección 3, punto 5. |
 | **Resumen (hash)** | **SHA-256** | MUST, también en KERI (sección 4). Un ordenador cuántico no lo debilita lo bastante como para importar. |
 | **Derivación de claves desde la semilla** | **SLIP-10 sobre P-256**, solo *hardened* (sección 5) | MUST. |
 | **Compromiso de un registro** | SHA-256 de una sal aleatoria de al menos **256 bits** más los detalles ([la red, 7](../framework/network.md)) | MUST. |
 | **Pruebas de almacenamiento** | **SHA-256** de un nonce aleatorio seguido del dato ([la red, 9](../framework/network.md)) | MUST. |
-| **Recuperación social** | Reparto de secreto de **Shamir**, 3 de 5 ([cliente](../client/index.md)) | MAY (la recuperación social es opcional). |
 | **Kit de recuperación** | Palabras **BIP39** para la semilla ([cliente](../client/index.md)) | MAY. |
 | **Clave de respaldo de una entidad** | Clave ES256 escrita como 24 palabras **BIP39** ([cliente](../client/index.md)) | MUST para la consola. |
-| **TLS** | Intercambio de claves híbrido: ML-KEM-768 con X25519 o P-256 | Sección 3. |
+| **TLS** | Intercambio de claves híbrido: ML-KEM-768 con X25519 o P-256 | SHOULD (sección 3, punto 4). |
 
 ## 3. Cifrado
 
@@ -39,7 +38,7 @@ Almena quiere proteger los datos durante décadas, así que se prepara para orde
    1. los mensajes DIDComm entre participantes ([interfaz, 2](../interface/index.md));
    2. el canal entre la consola de entidad y el nodo de entidad ([interfaz, 10](../interface/index.md));
    3. la réplica privada entre nodos de la misma entidad ([la red, 6.4.1](../framework/network.md));
-   4. la transferencia directa al dispositivo nuevo de una persona ([cliente](../client/index.md)).
+   4. la migración al dispositivo nuevo de una persona ([cliente](../client/index.md)).
 2. **Perfil de DIDComm.**
    1. El contenido se cifra con **A256GCM**.
    2. La clave del contenido se cifra para cada destinatario con **HPKE** y el KEM híbrido **ML-KEM-768 + P-256** (`ALM-MLKEM768-P256`, punto 3). Se usa cifrado anónimo, porque ECDH-1PU no tiene versión híbrida.
@@ -53,9 +52,10 @@ Almena quiere proteger los datos durante décadas, así que se prepara para orde
    1. Las conexiones TLS con un nodo SHOULD usar un intercambio de claves híbrido (ML-KEM-768 con X25519 o P-256). El contenido DIDComm ya va protegido de extremo a extremo; así se protegen también los metadatos.
    2. El canal entre la consola y el nodo de entidad MUST usar un acuerdo de claves híbrido.
    3. El canal entre nodos SHOULD usar un acuerdo de claves híbrido, y entre nodos de la misma entidad MUST ([nodo, 6](../node/index.md)).
-5. **Dos QR sin ML-KEM.** El QR del mostrador y el QR de inicio de sesión en la consola no tienen sitio para una clave híbrida (1249 bytes), así que solo llevan una clave P-256, y lo que se les envía se cifra con ECDH-ES clásico (`ECDH-ES+A256KW`, [registros, 5](../framework/registries.md)). Lo que viaja con esa clave está limitado:
+5. **Tres QR sin ML-KEM.** El QR del mostrador, el QR de inicio de sesión en la consola y el QR del dispositivo nuevo en una migración no tienen sitio para una clave híbrida (1249 bytes), así que solo llevan una clave P-256, y lo que se les envía se cifra con ECDH-ES clásico (`ECDH-ES+A256KW`, [registros, 5](../framework/registries.md)). Lo que viaja con esa clave está limitado:
    1. En el mostrador, el primer mensaje de la entidad (un `presentation-request`) MUST NOT llevar datos personales. Todo es híbrido a partir de la respuesta de la wallet ([protocolos](../protocols/index.md)).
    2. En el inicio de sesión, la credencial de gestor no es secreta, porque un gestor actúa públicamente en nombre de la entidad.
+   3. En una migración, solo `migrate-hello` viaja con esa clave, y no lleva datos de la persona: la clave híbrida efímera del dispositivo antiguo y un buzón temporal. Todo lo demás es híbrido ([cliente, Cambio de dispositivo](../client/index.md)).
 
 ## 4. Firmas
 
@@ -65,7 +65,7 @@ Almena quiere proteger los datos durante décadas, así que se prepara para orde
 4. **Claves de titular según el chip.** Las claves de titular MUST ser **ML-DSA-65 + ES256** si el chip seguro del dispositivo admite ML-DSA, y **ES256** si no ([cliente](../client/index.md)). Las claves de gestor y la clave de respaldo son **ES256**, porque van en el KEL (punto 5).
    1. Todas las copias de un lote de credenciales usan el mismo algoritmo.
    2. El algoritmo de la clave de titular se ve en la propia clave (`cnf`) y en el Key Binding JWT, y cada verificador decide si le basta ES256 (P10).
-5. **KERI.** Los resúmenes de KERI (el AID y los resúmenes de las claves siguientes) usan SHA-256, con el código CESR `I`, así que todo AID empieza por `I`. CESR aún no define códigos para ML-DSA, así que en la v2026-12-beta el KEL solo lleva claves P-256. La pre-rotación ya protege el control de una entidad: las claves siguientes solo se publican como resumen, así que un ordenador cuántico no puede deducirlas ni tomar el control de la identidad.
+5. **KERI.** Los resúmenes de KERI (el AID y los resúmenes de las claves siguientes) usan SHA-256, con el código CESR `I`, así que todo AID empieza por `I`. CESR aún no define códigos para ML-DSA, así que en la v2026-12-beta el KEL solo lleva claves P-256. La pre-rotación protege las **rotaciones**: las claves siguientes solo se publican como resumen, así que un ordenador cuántico no puede deducirlas ni rotar la identidad. **No** protege lo que se firma con las claves vigentes, que son públicas en el KEL: hasta que CESR defina códigos para ML-DSA, un ordenador cuántico podría falsificar un evento de interacción que selle una configuración suya y obtener así las claves de uso diario de la entidad. Ese riesgo se **acepta** en la v2026-12-beta, porque hoy no existe tal ordenador, y se cierra con claves de gestor poscuánticas (punto 6 y sección 7).
 6. **Gestores poscuánticos.** Cuando CESR defina códigos para ML-DSA, una versión posterior permitirá claves de gestor ML-DSA-65 + ES256 y exigirá al menos una firma poscuántica en cada aprobación de una entidad (sección 7).
 7. **Otras firmas.** Las claves de nodo (latidos, entradas, evidencias, `GET /1.0/info`) y los avisos push usan ES256 en la v2026-12-beta; no protegen nada que deba seguir siendo secreto con el tiempo.
 
@@ -74,7 +74,7 @@ Almena quiere proteger los datos durante décadas, así que se prepara para orde
 1. **Semilla.** Cada perfil de wallet nace de una semilla aleatoria de 256 bits generada en el dispositivo ([cliente](../client/index.md)).
 2. **Ruta.** Con SLIP-10 sobre P-256, solo *hardened*: `m / 4279373' / a' / b' / c' / d' / k'`, donde:
    1. `4279373` es "ALM" en ASCII;
-   2. `a` a `d` son los primeros 16 bytes del SHA-256 del did:keri de la entidad, divididos en cuatro índices de 31 bits;
+   2. `a` a `d` salen del SHA-256 del did:keri de la entidad, escrito completo (`did:keri:<AID>`) y codificado en UTF-8: cada índice son 4 bytes del hash, en orden (bytes 0–3 para `a`, 4–7 para `b`, 8–11 para `c` y 12–15 para `d`), leídos como entero big-endian con su bit más significativo a 0, lo que da un índice de 31 bits;
    3. `k` es `0` para la clave de firma (*authentication*) y `1` para la clave de cifrado (*keyAgreement*).
 3. **Clave híbrida.** La clave privada de 32 bytes de `k = 1` es la semilla de la clave de cifrado híbrida ML-KEM-768 + P-256 (sección 3), de la que el KEM deriva las dos partes. Así se recupera con la semilla, como la clave de firma.
 4. **Documento.** El documento del did:peer:4 contiene solo estas dos claves, sin servicios, para que el identificador no cambie cuando cambia el buzón. Para que la misma semilla dé el mismo identificador en cualquier wallet, el documento MUST seguir exactamente esta plantilla y serializarse con **JCS** (RFC 8785) antes de que el método did:peer:4 lo codifique:
@@ -121,7 +121,7 @@ La misma semilla y la misma entidad dan siempre las mismas claves, así que el i
 2. **Quién admite qué.** Cada nodo publica los algoritmos que admite en `GET /1.0/info` ([interfaz, 8](../interface/index.md)); una wallet no necesita lista, porque cada una de sus claves lleva su algoritmo y todo participante verifica las dos firmas de la sección 4.
 3. **Identificadores.** Mientras los identificadores del IETF de los algoritmos híbridos sean borradores, el estándar Almena fija los suyos, con versión, y cada uno es la construcción de una revisión concreta del borrador (secciones 3 y 4). Cuando los del IETF sean definitivos, una versión nueva los adopta.
 4. **Calendario.**
-   1. Las firmas solo con ES256 se retirarán en una versión posterior, antes de 2030, en línea con NIST IR 8547.
+   1. Las firmas solo con ES256 se retirarán en una versión posterior, antes de 2030, adelantándose a NIST IR 8547, que retira P-256 en 2035.
    2. Una versión posterior exigirá al menos una firma poscuántica en cada aprobación de una entidad.
 
 ## 8. Consideraciones de seguridad y privacidad

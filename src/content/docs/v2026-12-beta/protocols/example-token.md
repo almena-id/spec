@@ -48,7 +48,7 @@ The shop shows a QR code at checkout, and the same link next to it.
 almena://invite?entity=did%3Akeri%3AIcgloQMw1LT4EwgdltxSXcrFopZbdyLZ1-_uRsc0HATg&form=IFormHashSubscription…
 ```
 
-The format of the link ([registries, 7](../framework/registries.md)): links have the form `almena://<action>?<parameters>`, with the parameters URL-encoded. Actions in v2026-12-beta: `invite` (parameters `entity`, required, and `form`, optional: the network hash of the form version), `signin` (console sign-in: `nonce`, `key` and `mailbox`) and `contact` (counter QR code: `key`, `mailbox` and `exp`). A wallet MUST ignore parameters it does not know.
+The format of the link ([registries, 7](../framework/registries.md)): links have the form `almena://<action>?<parameters>`, with the parameters URL-encoded. Actions in v2026-12-beta: `invite` (parameters `entity`, required, and `form` and `manager`, optional: the network hash of the form version and the one-time code of a manager invitation), `signin` (console sign-in: `nonce`, `key`, `mailbox` and `exp`, plus `mode` in creation and recovery), `migrate` (new device's QR code: `key`, `mailbox` and `exp`) and `contact` (counter QR code: `key`, `mailbox` and `exp`). A wallet MUST ignore parameters it does not know.
 
 The wallet resolves the merchant's did:keri, checks its Almena Trust credential, fetches the form and shows it to the person.
 
@@ -177,7 +177,7 @@ The `record` of the receipt is the record exactly as it is published, a JWS sign
 {
   "type": "urn:almena:data:record:1",
   "entity": "did:keri:IKYLUMmNPZeEs77Zvclf0bSN5IN-mLfLpx2ySb-HDlk4",
-  "node": "did:keri:INodeOfTheBankExample…",
+  "node": "INodeOfTheBankExample…",
   "seq": 1287,
   "prev": "Ihx3…",
   "op": "token.issued",
@@ -190,7 +190,7 @@ The `record` of the receipt is the record exactly as it is published, a JWS sign
 
 ## 6. The wallet delivers the token to the merchant
 
-In the same thread as step 2.
+In the same thread as step 2. It is the complete `request`: it repeats the `fields` of step 2 and adds the presentations ([protocols, exchange](index.md)).
 
 ```json
 {
@@ -202,6 +202,10 @@ In the same thread as step 2.
   "thid": "0b7e5a52-3c1d-4f0e-8a6b-1d2c3e4f5a60",
   "body": {
     "form": "IFormHashSubscription…",
+    "fields": {
+      "given_name": "Ana",
+      "email": "ana@example.org"
+    },
     "presentations": ["eyJhbGciOiJFUzI1NiIsInR5cCI6ImRjK3NkLWp3dCJ9.eyJpc3Mi…~"]
   }
 }

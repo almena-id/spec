@@ -24,11 +24,13 @@ La cabecera `type` de cada mensaje DIDComm ([protocolos](../protocols/index.md))
 | `credentials` | `1.0` | `refill`, `revoke-notice`, `incident-notice` |
 | `token` | `1.0` | `token-request`, `token-revoke`, `token-renew`, `token-redeem` |
 | `management` | `1.0` | `approval-request`, `approval`, `session-end` |
+| `migration` | `1.0` | `migrate-hello`, `migrate-key`, `migrate-data`, `migrate-done` |
+| `push` | `1.0` | `push-set` |
 | `node` | `1.0` | `heartbeat`, `entry`, `get`, `data`, `publish`, `publish-ack`, `publish-reject`, `challenge`, `challenge-response`, `evidence` |
 
 Ejemplo: `urn:almena:msg:exchange:1.0:request`.
 
-**Entre nodos.** Los mensajes `node` viajan por libp2p, cada uno con el identificador de protocolo `/almena/node/1.0/<mensaje>`, y la DHT usa `/almena/kad/1.0.0` ([nodo, 2.4 y 6](../node/index.md)). Así la red nunca se mezcla con la red IPFS pública.
+**Entre nodos.** Los mensajes `node` viajan por libp2p, cada uno con el identificador de protocolo `/almena/node/1.0/<mensaje>`, la DHT usa `/almena/kad/1.0.0` y el directorio de nodos se difunde por el tema de gossipsub `/almena/nodes/1.0.0` ([nodo, 2.4 y 6](../node/index.md)). Así la red nunca se mezcla con la red IPFS pública.
 
 Los mensajes estándar de DIDComm v2 conservan sus propios identificadores: problem report (`https://didcomm.org/report-problem/2.0/problem-report`), Discover Features 2.0, Coordinate Mediation 3.0 y Message Pickup 3.0.
 
@@ -101,6 +103,7 @@ Cada dato publicado en la red ([la red, 2](network.md)) indica su tipo, para que
 | `directory-entry` | Entrada del directorio de entidades. | Nunca (solo se guarda la última versión). |
 | `entity-config` | Una versión de la configuración de una entidad ([la red, 6.4.2](network.md)). | Nunca. |
 | `node-entry` | Ficha del directorio de nodos, o su baja. | Nunca (solo se guarda la última versión). |
+| `heartbeat` | Último latido de un nodo ([nodo, 6.1](../node/index.md)). | Nunca (solo se guarda la última versión). |
 | `form` | Una versión de un formulario. | Nunca. |
 | `vct-metadata` | Metadatos de un tipo de credencial. | Nunca (solo se guarda la última versión). |
 | `status-list` | Una lista de revocación (*Token Status List*). | Nunca (solo se guarda la última versión). |
@@ -114,11 +117,13 @@ El KEL mantiene su propio formato KERI y nunca caduca: sin él no se podría ver
 ## 7. Otros códigos
 
 - **Códigos de error:** [la interfaz, 9](../interface/index.md).
+- **Aprobación de un gestor** ([protocolos, mensajes de gestión](../protocols/index.md)): `typ` de JWS `urn:almena:approval:1`.
 - **Códigos de operación de los registros:** [la red, 7.1.1](network.md).
 - **Dónde están las claves de titular** ([cliente](../client/index.md)): `holder_key_storage`, en el `request` de emisión, en el `refill` y en cada copia de una credencial de persona, con los valores `hardware` (chip seguro) y `software`.
 - **Enlaces profundos** ([cliente](../client/index.md)): `almena://<acción>?<parámetros>`, con los parámetros codificados para URL. Acciones en v2026-12-beta:
   - `invite`: invitación de una entidad. Parámetros `entity` (su did:keri, obligatorio), `form` (el hash en la red de una versión de formulario, opcional) y `manager` (el código de un solo uso de una invitación para ser gestor, opcional, [cliente](../client/index.md)).
   - `signin`: inicio de sesión en la consola. Parámetros `nonce`, `key` (la clave de sesión de la consola), `mailbox` (su buzón temporal) y `exp` (su caducidad), escritos como en `contact`. En los modos de creación y de recuperación lleva además `mode`, con el valor `create` o `recover`.
+  - `migrate`: QR del dispositivo nuevo en una migración ([cliente](../client/index.md)). Parámetros `key`, `mailbox` y `exp`, escritos como en `contact`.
   - `contact`: código de contacto de un solo uso del QR del mostrador ([protocolos](../protocols/index.md)). Parámetros `key` (la clave P-256 temporal, como `did:key`), `mailbox` (el AID del Mediator Node que aloja el buzón temporal, cuya URL está en su ficha, [la red, 8.1](network.md)) y `exp` (caducidad, en segundos desde 1970 UTC).
   - Una wallet MUST ignorar los parámetros que no conozca.
 - **Código de vinculación de un nodo de entidad** ([interfaz, 10](../interface/index.md)): `<AID del nodo>.<código>`, donde el código son 128 bits aleatorios en base64url sin relleno. El nodo lo genera para su operador; solo sirve una vez y solo mientras el nodo no está vinculado a ninguna entidad.

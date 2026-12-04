@@ -48,7 +48,7 @@ La tienda muestra un código QR al pagar y, junto a él, el mismo enlace.
 almena://invite?entity=did%3Akeri%3AIcgloQMw1LT4EwgdltxSXcrFopZbdyLZ1-_uRsc0HATg&form=IFormHashSubscription…
 ```
 
-El formato del enlace ([registros, 7](../framework/registries.md)): los enlaces tienen la forma `almena://<acción>?<parámetros>`, con los parámetros codificados para URL. Acciones en v2026-12-beta: `invite` (parámetros `entity`, obligatorio, y `form`, opcional: el hash en la red de la versión del formulario), `signin` (inicio de sesión en la consola: `nonce`, `key` y `mailbox`) y `contact` (QR del mostrador: `key`, `mailbox` y `exp`). Una wallet MUST ignorar los parámetros que no conozca.
+El formato del enlace ([registros, 7](../framework/registries.md)): los enlaces tienen la forma `almena://<acción>?<parámetros>`, con los parámetros codificados para URL. Acciones en v2026-12-beta: `invite` (parámetros `entity`, obligatorio, y `form` y `manager`, opcionales: el hash en la red de la versión del formulario y el código de un solo uso de una invitación de gestor), `signin` (inicio de sesión en la consola: `nonce`, `key`, `mailbox` y `exp`, más `mode` en creación y recuperación), `migrate` (QR del dispositivo nuevo: `key`, `mailbox` y `exp`) y `contact` (QR del mostrador: `key`, `mailbox` y `exp`). Una wallet MUST ignorar los parámetros que no conozca.
 
 La wallet resuelve el did:keri del comercio, comprueba su credencial de Almena Trust, obtiene el formulario y se lo muestra a la persona.
 
@@ -177,7 +177,7 @@ El `record` del recibo es el registro tal como se publica, un JWS firmado con la
 {
   "type": "urn:almena:data:record:1",
   "entity": "did:keri:IKYLUMmNPZeEs77Zvclf0bSN5IN-mLfLpx2ySb-HDlk4",
-  "node": "did:keri:INodeOfTheBankExample…",
+  "node": "INodeOfTheBankExample…",
   "seq": 1287,
   "prev": "Ihx3…",
   "op": "token.issued",
@@ -190,7 +190,7 @@ El `record` del recibo es el registro tal como se publica, un JWS firmado con la
 
 ## 6. La wallet entrega el token al comercio
 
-En el mismo hilo que el paso 2.
+En el mismo hilo que el paso 2. Es el `request` completo: repite los `fields` del paso 2 y añade las presentaciones ([protocolos, intercambio](index.md)).
 
 ```json
 {
@@ -202,6 +202,10 @@ En el mismo hilo que el paso 2.
   "thid": "0b7e5a52-3c1d-4f0e-8a6b-1d2c3e4f5a60",
   "body": {
     "form": "IFormHashSubscription…",
+    "fields": {
+      "given_name": "Ana",
+      "email": "ana@example.org"
+    },
     "presentations": ["eyJhbGciOiJFUzI1NiIsInR5cCI6ImRjK3NkLWp3dCJ9.eyJpc3Mi…~"]
   }
 }

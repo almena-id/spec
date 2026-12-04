@@ -57,7 +57,7 @@ flowchart TB
 ## 4. Teléfono de una persona perdido o robado
 
 1. Las claves están protegidas por el chip y por biometría o PIN ([cliente](../client/index.md)).
-2. Recupera en un dispositivo nuevo con la sincronización de la plataforma, sus guardianes o su kit de recuperación, y la wallet pide a cada emisor **copias nuevas** de sus credenciales. Las copias del teléfono perdido no se pueden presentar sin sus claves de titular.
+2. Recupera en un dispositivo nuevo con la sincronización de la plataforma o su kit de recuperación, y la wallet pide a cada emisor **copias nuevas** de sus credenciales. Las copias del teléfono perdido no se pueden presentar sin sus claves de titular.
 3. **Semilla expuesta.** Si la persona cree que alguien ha obtenido su semilla, o que el teléfono perdido pudo desbloquearse, la wallet MUST permitirle empezar de nuevo con una **semilla nueva** y pasar a ella sus relaciones, una a una, cerrando las antiguas con `revoke` e iniciando otras nuevas ([protocolos](../protocols/index.md)). Eso cambia los identificadores con cada entidad, y cada emisor revoca lo que emitió en la relación antigua, así que las copias en manos de otro dejan de valer.
 
 ## 5. Otros nodos y Almena Trust
@@ -74,7 +74,7 @@ Dato opcional de la red de tipo `urn:almena:data:incident:1` ([registros, 6](reg
 3. El **inicio estimado** del compromiso (UTC), si la entidad lo conoce.
 4. Un texto para las personas, traducido con etiquetas BCP 47, que la wallet les muestra.
 
-Se publica en la entrada del directorio de la entidad y queda en la red.
+Se publica en la red como dato localizado por su hash, que queda ahí, y la entidad MUST añadir ese hash a la lista `incidents` de su entrada del directorio ([la red, 1.1.1](network.md)), de la que MUST NOT quitarlo. Un verificador MAY leer esa lista cuando verifica algo firmado con una clave que un aviso da como comprometida, y tener en cuenta el inicio estimado del compromiso.
 
 El mensaje **`incident-notice`** (entidad → titular) lleva la referencia al aviso de incidente y la lista de emisiones que la entidad quiere reemitir para ese titular.
 

@@ -24,8 +24,8 @@ Un nodo conforme:
 
 1. En su primer arranque, el nodo MUST generar su clave y su identidad: un **AID de KERI transferible** ([la red, 6.2](../framework/network.md)).
 2. MUST conservar esa identidad entre arranques y MAY rotar su clave sin cambiar de identificador.
-3. Su identificador de red (*PeerId*) MUST estar ligado a su AID con una asociación firmada, que publica en su ficha (2.3). El PeerId es su posición en la DHT: si cambia, vuelve a empezar el periodo de entrada ([la red, 1.1.1 y 6.2](../framework/network.md)).
-4. **Recuperación con los mismos ficheros de identidad** ([la red, 6.2.1](../framework/network.md)): antes de operar, el nodo MUST comprobar con varios nodos que el último latido de esa identidad tiene más de **T** de antigüedad (5.1). Si está activa, MUST NOT arrancar. Si un nodo ve latidos más recientes firmados con su propia identidad, MUST detenerse. Tras una recuperación SHOULD rotar la clave.
+3. Su identificador de red (*PeerId*) sale de su propia clave de libp2p, una clave **ECDSA P-256** que el nodo MUST generar en su primer arranque y guardar con su identidad, separada de la clave del AID. MUST estar ligado a su AID con una asociación **de firma cruzada**, que publica en su ficha (2.3): la ficha, firmada por el AID, lleva el PeerId, y lleva además `peer_sig`, una firma ES256 de la clave del PeerId sobre el AID ([la red, 8.1](../framework/network.md)). Esa clave no rota: sustituirla da un PeerId nuevo. El PeerId es su posición en la DHT: si cambia, vuelve a empezar el periodo de entrada ([la red, 1.1.1 y 6.2](../framework/network.md)).
+4. **Recuperación con los mismos ficheros de identidad** ([la red, 6.2.1](../framework/network.md)): antes de operar, el nodo MUST leer de la red el último latido de esa identidad (6.1), a través de varios nodos, y comprobar que tiene más de **T** de antigüedad (5.1). Si está activa, MUST NOT arrancar. Si un nodo ve latidos más recientes firmados con su propia identidad, MUST detenerse. Tras una recuperación SHOULD rotar la clave.
 
 ### 2.2. Reloj
 
@@ -36,14 +36,14 @@ Un nodo conforme:
 
 ### 2.3. Latidos y ficha
 
-1. Un nodo activo MUST emitir un **latido** firmado con un contador creciente y su hora **cada minuto** (6.1).
-2. MUST publicar en la DHT su **ficha** firmada (PeerId; disco y subida que aporta; dirección y URL de lectura, una de cada por relay si está tras relays; funcionalidad complementaria si la tiene y, en un Mediator Node, su URL DIDComm y su clave de cifrado; fecha de entrada; e implementación y versión a título informativo) y renovarla antes de que caduque a las **24 h** ([la red, 8.1](../framework/network.md)).
+1. Un nodo activo MUST emitir un **latido** firmado con un contador creciente y su hora **cada minuto**, publicarlo en los custodios de su nombre y enviarlo a los vecinos que miden su reloj (6.1).
+2. MUST publicar en la DHT su **ficha** firmada (PeerId; disco y subida que aporta; dirección y URL de lectura, una de cada por relay si está tras relays; clave de gestión ([interfaz, 10.1](../interface/index.md)); funcionalidad complementaria si la tiene y, en un Mediator Node, su URL DIDComm y su clave de cifrado; fecha de entrada; e implementación y versión a título informativo) y renovarla antes de que caduque a las **24 h** ([la red, 8.1](../framework/network.md)).
 3. Para darse de baja SHOULD publicar una **ficha de baja** firmada.
 4. Durante el **periodo de entrada** (7 días, contados desde los acuses de sus custodios, [la red, 6.2.2](../framework/network.md)) funciona, pero no es custodio ni mediador.
 
 ### 2.4. DHT y consultas
 
-1. El nodo MUST participar en la DHT con **libp2p** y **Kademlia**, bajo el identificador de protocolo `/almena/kad/1.0.0` ([la red, 1.1.1](../framework/network.md), [registros, 2](../framework/registries.md)). Localiza cada dato por su hash o, si cambia, por su nombre ([la red, 1.2](../framework/network.md)).
+1. El nodo MUST participar en la DHT con **libp2p** y **Kademlia**, bajo el identificador de protocolo `/almena/kad/1.0.0` ([la red, 1.1.1](../framework/network.md), [registros, 2](../framework/registries.md)). Localiza cada dato por su hash o, si cambia, por su nombre ([la red, 1.2](../framework/network.md)). MUST guardar una copia local completa del directorio de nodos, al día gracias al tema de gossipsub `/almena/nodes/1.0.0` ([la red, 8.1](../framework/network.md)).
 2. MUST responder a cualquier consulta de la red: si no tiene el dato, lo localiza, lo trae y lo sirve. MAY guardarlo en caché un máximo de **24 h**.
 3. MUST verificar por hash y firma todo lo que recibe, venga de un custodio, de una caché o de una wallet, y MUST rechazar lo que no sea válido ([conformidad, capa 1](../framework/conformance.md)).
 
@@ -58,10 +58,10 @@ Un nodo conforme:
 
 1. El nodo MUST aceptar la custodia que le asigne la red: es custodio de un dato si está entre los **k** nodos elegibles más cercanos a su hash (en lo que cambia, a su nombre, como el AID de un KEL, [la red, 1.2](../framework/network.md)), saltando los de una misma red o detrás del mismo relay y los nodos de entidad de la propia entidad. Calcula la elegibilidad solo con datos públicos y firmados, como todos los nodos ([la red, 4](../framework/network.md)).
 2. MUST aportar los **mínimos** de la v2026-12-beta: 10 GB de disco, 2 Mbps de subida y 95 % de disponibilidad ([la red, 5.1](../framework/network.md)), y declarar en su ficha el disco y la subida que aporta (2.3).
-3. Si uno de los k custodios de un dato lleva **1 hora sin latidos** y él es el siguiente más cercano, MUST copiarlo de los demás (**re-replicación**).
+3. Si uno de los k custodios de un dato lleva **1 hora sin latidos** y él es el siguiente más cercano, MUST copiarlo de los demás (**re-replicación**). Cada hora MUST además recalcular los k custodios de cada dato que guarda y enviarlo a cualquier nodo elegible que haya entrado en ese conjunto; si él mismo sale del conjunto, conserva su copia hasta que el nuevo custodio la acuse ([la red, 4](../framework/network.md)).
 4. MUST responder a los **retos de almacenamiento** (6.5).
 5. Antes de guardar un registro de actividad nuevo MUST comprobar su firma con la clave de registro que daba la configuración de la entidad cuando se firmó (no solo la vigente, [la red, 6.4.2](../framework/network.md)), la continuidad de su cadena de hashes (un registro tardío se acepta aunque falte el anterior, 2.2), su hora (2.2) y la cuota de la entidad (2.8). Si falla algo, MUST rechazarlo.
-6. En cada KEL que custodie MUST aplicar la regla de **primera versión vista** (*first-seen*) de KERI: guardar la primera versión que vea de cada evento y no sustituirla, salvo con una rotación de recuperación, como permite KERI. Si llega otra versión firmada por la entidad para la misma posición, MUST guardarla también como prueba de **duplicidad** y servirla con el KEL ([la red, 1.2](../framework/network.md)).
+6. En cada KEL que custodie MUST aplicar la regla de **primera versión vista** (*first-seen*) de KERI: guardar la primera versión que vea de cada evento y no sustituirla, salvo con una rotación de recuperación, como permite KERI. Si llega otra versión firmada por la entidad para la misma posición, MUST guardarla también como prueba de **duplicidad** y servirla con el KEL ([la red, 1.2](../framework/network.md)). Como custodio de una posición de registro, MUST guardar cada registro distinto firmado por la entidad para esa posición, comprobar que su `node` y su `seq` son los del nombre, y servirlos todos ([la red, 7.1](../framework/network.md)).
 7. MUST NOT ofrecer ninguna operación de borrado o modificación de registros ([la red, 7.3](../framework/network.md)). Solo borra datos caducados, que MUST NOT guardar, replicar ni servir ([la red, 1.1.1](../framework/network.md)).
 8. **Validación por tipo.** Antes de guardar un dato MUST comprobar, además de su hash o su nombre, lo que exige su tipo, según esta tabla ([registros, 6](../framework/registries.md)). Si falla algo, MUST rechazarlo (6.4).
 
@@ -72,7 +72,8 @@ Un nodo conforme:
 | `directory-entry`, `form`, `vct-metadata`, `status-list`, `incident` | La clave de emisión de la entidad, la que daba su configuración cuando se firmó | En los datos localizados por nombre, que el nombre corresponde a quien firma y que el `version` (en `status-list`, el `iat`) es mayor que el que guarda ([la red, 1.2](../framework/network.md)). |
 | `record` | La clave de registro de la entidad | El punto 5. |
 | `trust-credential` | Almena Trust | Que su sujeto es la entidad del nombre. |
-| `node-entry` | El AID del nodo | Que el nombre es ese AID y que el `version` es mayor que el que guarda. |
+| `node-entry` | El AID del nodo | Que el nombre es ese AID, que el `version` es mayor que el que guarda y que `peer_sig` es válida para el PeerId que lleva. |
+| `heartbeat` | El AID del nodo | Que el nombre es ese AID, que el `counter` es mayor que el que guarda y que su `time` no se adelanta a su propio reloj más que el margen (la red, 5.1). |
 | `evidence` | El nodo que la genera | Que los mensajes firmados que lleva demuestran lo que dice (6.6). |
 
 9. **Antigüedad y evidencias de un nodo.** Por cada ficha de nodo que custodia, MUST guardar su acuse de la primera versión que recibió con ese PeerId y las evidencias sobre ese nodo (6.6), y servirlos con la ficha ([la red, 6.2.2 y 8.1](../framework/network.md)).
@@ -153,20 +154,24 @@ Mensajes que intercambian los nodos. Todos van firmados con la clave del nodo qu
 
 | Mensaje | Campos de `body` |
 |---|---|
-| `heartbeat` (6.1) | `counter` y `time` (UTC, con milisegundos, para vigilar el reloj). |
+| `heartbeat` (6.1) | `heartbeat`: el latido tal como se publica (6.1). |
 | `entry` (6.2) | `entry`: la ficha del nodo o su baja, tal como se publica ([la red, 8.1](../framework/network.md)). |
 | `get` (6.3) | `key`: el hash o el nombre del dato. |
 | `data` (6.3) | `key`, `data` (el dato tal como se publicó) y `acks` (los acuses de los custodios, 6.4). |
 | `publish` (6.4) | `key` y `data`. |
 | `publish-ack` (6.4) | `key` y, en un registro que llega pasado el margen, `late`. El custodio es `from`. |
 | `publish-reject` (6.4) | `key` y `reason` (un código de error, [interfaz, 9](../interface/index.md)). |
-| `challenge` (6.5) | `key` (el hash o el nombre del dato, como en la custodia) y `nonce` (32 bytes aleatorios, en base64url). |
+| `challenge` (6.5) | `key` (el hash o el nombre del dato, como en la custodia), `hash` (en un dato localizado por nombre, el hash de la versión que espera el retador) y `nonce` (32 bytes aleatorios, en base64url). |
 | `challenge-response` (6.5) | `key`, `nonce`, `hash` (el hash de la versión del dato que guarda) y `proof`: el SHA-256 del nonce seguido de los bytes de esa versión, en base64url. |
 | `evidence` (6.6) | `node` (AID del nodo afectado), `kind` (`custody` o `duplicity`) y `proof` (los mensajes firmados). |
 
 ### 6.1. Latido
 
-Contiene el AID del nodo, un contador creciente y su hora. Sirve para la disponibilidad, la recuperación de identidad (2.1) y la vigilancia del reloj (2.2).
+Es un JWS firmado por el nodo, de tipo `urn:almena:data:heartbeat:1`, con su AID, un `counter` creciente y su `time` (UTC, con milisegundos). Sirve para la disponibilidad, la recuperación de identidad (2.1) y la vigilancia del reloj (2.2).
+
+1. **Publicación.** El nodo lo publica con `publish` (6.4) como dato localizado por nombre, `urn:almena:data:heartbeat:1:<AID>`. Sus custodios guardan solo el de `counter` más alto y, como cualquier dato, lo sirven a quien lo pida con `get` (6.3).
+2. **Lectura.** Quien necesita saber si un nodo está activo (re-replicación, 2.6; recuperación de una identidad, 2.1; elegibilidad de custodios, [la red, 4](../framework/network.md)) lee su último latido con `get` y usa su `time`.
+3. **Reloj.** El nodo también lo envía en un mensaje `heartbeat` a los vecinos con los que mide su reloj (2.2), que comparan su `time` con el suyo.
 
 ### 6.2. Ficha y baja
 
@@ -182,7 +187,7 @@ Entrega de un dato a sus k custodios. Cada custodio lo valida (2.6) y responde c
 
 ### 6.5. Reto de almacenamiento
 
-Una vez al día, un vecino elegido al azar envía a cada custodio un **nonce** aleatorio para un dato que custodia. El custodio responde con el **SHA-256 del nonce seguido del dato**, que solo puede calcular si guarda el dato entero. El vecino obtiene el dato por su hash de otro custodio o de una caché y calcula el mismo valor. Si coincide, queda una constancia firmada. Si no, el vecino genera una evidencia (6.6), que cualquiera que tenga el dato puede comprobar, y se re-replica el dato. Si no responde, no es una prueba para otros: el vecino guarda su propia copia del dato ([la red, 9](../framework/network.md)). Para un dato que cambia, la respuesta indica qué versión usó (su hash).
+Una vez al día, un vecino elegido al azar envía a cada custodio un **nonce** aleatorio para un dato que custodia. El custodio responde con el **SHA-256 del nonce seguido del dato**, que solo puede calcular si guarda el dato entero. El vecino obtiene el dato por su hash de otro custodio o de una caché y calcula el mismo valor. Si coincide, queda una constancia firmada. Si no, el vecino genera una evidencia (6.6), que cualquiera que tenga el dato puede comprobar, y se re-replica el dato. Si no responde, no es una prueba para otros: el vecino guarda su propia copia del dato ([la red, 9](../framework/network.md)). Para un dato que cambia, el reto nombra la versión que espera el retador (`hash`) y la respuesta indica qué versión usó el custodio. Si el custodio tiene una versión válida más reciente, responde con ella; si la tiene el retador, se la envía al custodio, y no hay evidencia. **Regla de evidencia:** una respuesta solo es evidencia `custody` si su `proof` no cuadra con los bytes de la versión cuyo `hash` firmó el propio custodio en esa respuesta; cualquiera que obtenga esa versión puede comprobarlo, así que un retador no puede fabricarla.
 
 ```mermaid title="Reto de almacenamiento y re-replicación"
 sequenceDiagram

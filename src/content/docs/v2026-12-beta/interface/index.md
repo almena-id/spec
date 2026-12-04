@@ -30,7 +30,7 @@ gRPC is not used between client and node.
 
 - The wallet obtains its mailbox for each relationship at **its own** mediators ([network, 6.1](../framework/network.md)) through **Coordinate Mediation 3.0**, when establishing the pairwise relationship. It delivers messages for the entity at the entity's mediators.
 - The mailbox is **per relationship**: each relationship has its own, at one of the person's 3 mediators chosen at random ([network, 6.1](../framework/network.md)).
-- When requesting the mailbox, the wallet MAY declare the notification data of section 7.
+- After obtaining the mailbox, the wallet MAY declare the notification data of section 7 with a `push-set` message.
 
 ### 3.1. First contact
 
@@ -98,8 +98,9 @@ sequenceDiagram
 | `GET /1.0/status/{AID}/{number}` | An issuer's revocation list (*Token Status List*), its most recent version ([network, 1.2](../framework/network.md)). |
 | `GET /1.0/vct/{vct}` | The metadata of a credential type, its most recent version. |
 | `GET /1.0/records/{did}/{hash}` | An activity record, with its custodians' acknowledgements (which show whether it arrived late). |
+| `GET /1.0/records/{did}/{node}/{seq}` | Every distinct record that the custodians of that position of the chain keep ([network, 7.1](../framework/network.md)): one, or more than one if the entity committed duplicity. |
 | `GET /1.0/info` | The versions the node supports and its complementary function (section 8). |
-| `GET /1.0/nodes` | The node directory, including Mediator Nodes for random assignment. Each entry comes with its custodians' first acknowledgements and the evidence about that node ([network, 6.2.2 and 8.1](../framework/network.md)). |
+| `GET /1.0/nodes` | The node directory, from the node's local copy ([network, 8.1](../framework/network.md)), including Mediator Nodes for random assignment. Each entry comes with its custodians' first acknowledgements and the evidence about that node ([network, 6.2.2 and 8.1](../framework/network.md)). |
 
 - **From a reference to a route.** Credentials and links cite network data by its hash or its name ([network, 1.2](../framework/network.md)), and the wallet turns them into a route: the hash of a form goes to `forms/{hash}`; the `status.uri` of a credential, `urn:almena:data:status-list:1:<AID>:<number>`, goes to `status/{AID}/{number}`; and a `vct` goes to `vct/{vct}`, URL-encoded.
 - **Publishing a record.** As the only exception to read-only access, every node MUST accept `POST /1.0/records` with an activity record signed by an entity, deliver it to its custodians and return their acknowledgements or the rejection with its reason. The wallet uses it to publish a receipt that the entity did not publish ([network, 7.1](../framework/network.md)).
@@ -111,7 +112,7 @@ sequenceDiagram
 A wallet on a mobile phone is not always connected. Waking it up requires an operating system notice. That external dependency is **accepted** (see [vision, 2.9](../framework/vision.md)), limited to waking the wallet up.
 
 - The notice is sent by the **wallet's push service**, run by **whoever publishes that wallet** with an Almena Push Node ([network, 6](../framework/network.md)).
-- When requesting the mailbox, the wallet MAY declare a **push URL**, which SHOULD be an **opaque URL, unique to each relationship**, in the style of Web Push ([RFC 8030](https://www.rfc-editor.org/rfc/rfc8030)), which already identifies the destination without revealing anything else.
+- The wallet MAY declare a **push URL** to its mediator with a **`push-set`** message (protocol `push`, [registries, 2](../framework/registries.md)), signed and encrypted like any DIDComm message for the mediator. Its body carries the `mailbox` and the `push_url`, or no `push_url` to remove it. Coordinate Mediation 3.0 has no field for it, so it is not sent inside `mediate-request`. The wallet sends it after obtaining the mailbox and again every time the URL changes (for example, when the operating system renews its notification token); the mediator keeps only the last one. The URL SHOULD be an **opaque URL, unique to each relationship**, in the style of Web Push ([RFC 8030](https://www.rfc-editor.org/rfc/rfc8030)), which already identifies the destination without revealing anything else.
 - The wallet MUST only declare URLs of push services of **its own publisher**.
 - The push URL is known only to the **person's mediators**. When a message arrives in the mailbox, the mediator SHOULD send a notice to that URL.
 - The entity **does not see the push URL** or know which wallet the person uses.
@@ -143,6 +144,8 @@ Wallet and node announce the version and capabilities they support (principle P9
 | `not_found` | The data does not exist or was not found. |
 | `unsupported_version` | The requested version is not supported (section 8). |
 | `quota_exceeded` | The entity's daily quota has been exceeded ([network, 10](../framework/network.md)). |
+| `pow_required` | The mediator asks for a proof of work; the error carries the `challenge` and the difficulty ([network, 10](../framework/network.md)). |
+| `mailbox_full` | The mailbox has reached its maximum size or number of pending messages ([network, 10](../framework/network.md)). |
 | `rate_limited` | Too many requests in a short time. |
 | `mailbox_full` | The mailbox has reached its capacity. |
 | `clock_skew` | The time deviates more than allowed ([network, 6.2.3](../framework/network.md)). |
@@ -161,10 +164,63 @@ The console is stateless ([client](../client/index.md)): it keeps no keys or dat
 1. **Finding the nodes.** The console resolves the entity's did:keri, reads in its configuration which nodes are bound to it and obtains their addresses from the node directory ([network, 8.1](../framework/network.md)). A node behind a Relay Node is reached at the address the relay gives it ([network, 6.3](../framework/network.md)). A node that is not yet bound is found by the AID in its **binding code** ([registries, 7](../framework/registries.md)), which its operator gives to whoever creates the entity or adds the node.
 2. **Sign-in.** The sign-in QR code carries the console's ephemeral session key and a **temporary mailbox**, which the console requests from a Mediator Node chosen at random and abandons at the end of the session. The wallet delivers there the presentation of the manager credential ([protocols](../protocols/index.md)).
 3. **Session.** The console presents that presentation to the entity node, which MUST check it (signature of the entity, not revoked, `nonce`, audience) and opens a session bound to the console's session key. Each request of the console MUST be signed with that key. In the console's **recovery mode** ([client](../client/index.md)) there is no presentation: the node MUST only accept in that session a recovery rotation that is valid in the entity's KEL. **Binding a node.** To bind a node that is not yet bound (in **creation mode**, or a new node for an existing entity), the console also presents the node's binding code, which is its operator's consent; in creation mode it is the only thing it presents. The node MUST accept each code only once and only while it is not bound to any entity ([network, 6.4](../framework/network.md)). If the entity requires approval to open sessions ([client](../client/index.md)), the node opens the session only when that approval arrives, and otherwise answers `request_rejected`.
-4. **Transport.** HTTPS for requests and WebSocket over TLS for live changes, end-to-end encrypted between the console and the node, also through a Relay Node. The key agreement MUST be hybrid, ML-KEM-768 with P-256 ([cryptography, 3](../cryptography/index.md)).
+4. **Transport.** HTTPS for requests and WebSocket over TLS for live changes, with every request signed and every body encrypted end to end with the hybrid profile, so that neither a Relay Node nor anything that ends TLS can read or alter them (10.1).
 5. **What it allows.** Reading the entity's data and **preparing** operations. The node MUST NOT execute an operation that requires approval until it has the managers' signatures, which it requests from their wallets ([protocols](../protocols/index.md)).
-6. **Routes.** The management routes carry the version, like the read routes (section 8), and have **no** public access: without a valid session the node answers `unauthorized`.
+6. **Routes.** The management routes hang from `/1.0/manage/` (10.2) and have **no** public access: without a valid session the node answers `unauthorized`.
 7. **Several nodes.** The console MAY use any of the entity's bound nodes that responds; if one does not respond, it tries another. How the nodes coordinate among themselves is internal to the entity ([network, 6.4.1](../framework/network.md)).
+
+### 10.1. Management channel
+
+The channel uses only HTTP, JOSE and HTTP Message Signatures; it adds no cryptography of its own.
+
+1. **Management key of the node.** Every node MUST generate on its first start a hybrid encryption key ML-KEM-768 + P-256 (`ALM-MLKEM768-P256`, [cryptography, 3](../cryptography/index.md)) and publish it in its node entry as `management_key` ([network, 8.1](../framework/network.md)). It is how a console reaches a node, also one that is not yet bound to any entity. It does not depend on any entity and is rotated with a new version of the entry.
+2. **Console keys.** For each session the console generates two ephemeral keys, kept only in memory: the **session key** (ES256), which is the one in the sign-in QR code, signs every request and is written as a `did:key`; and the **reply key** (`ALM-MLKEM768-P256`), for which the node encrypts its responses ([key inventory](../cryptography/keys.md)).
+3. **Encrypted bodies.** Every request and response body is a JWE in compact serialization, with `alg` `ALM-MLKEM768-P256`, `enc` `A256GCM` and media type `application/jose`: requests are encrypted for the node's management key and responses for the console's reply key. The plaintext is JSON.
+4. **Signed requests.** Every request is signed with the session key with HTTP Message Signatures ([RFC 9421](https://www.rfc-editor.org/rfc/rfc9421)) and the algorithm `ecdsa-p256-sha256`. The signature covers at least `@method`, `@target-uri` and `content-digest` ([RFC 9530](https://www.rfc-editor.org/rfc/rfc9530), over the encrypted body), and carries the parameters `created`, `nonce` and `keyid` (the `did:key` of the session key). The node MUST reject, with `invalid_signature`, a signature whose `created` differs from its clock by more than 5 minutes or whose `nonce` it has already seen in that session.
+5. **Live changes.** `GET /1.0/manage/events` opens a WebSocket; the upgrade request is signed like any other. Each message the node sends through it is a JWE for the reply key with one change: an operation that changes state, a request received or a new record.
+6. **Errors.** Problem Details ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) with the codes of section 9. Before there is a session the error travels in the clear and carries only the code; within a session it is encrypted like any other response.
+
+### 10.2. Management routes
+
+They hang from the node's read URL, like the read routes (section 6).
+
+| Route | What it does |
+|---|---|
+| `POST /1.0/manage/sessions` | Opens a session (below). It is the only management route that does not need a session. |
+| `DELETE /1.0/manage/sessions/current` | Ends the session. |
+| `GET /1.0/manage/entity` | The entity's state: its KEL, its current configuration and its managers. |
+| `GET /1.0/manage/{collection}` | Reads the entity store, paged with `?after=<id>`. Collections: `requests` (requests received and their state), `relationships`, `credentials` (issued and held), `forms`, `records` (its activity records with their receipts) and `audit` (the internal audit log). Each item carries its id, its state and the original object (the DIDComm message, the SD-JWT VC, the record JWS…). |
+| `POST /1.0/manage/operations` | Prepares an operation of 10.3. The node answers with its id and, if it needs approval, sends the `approval-request` messages ([protocols](../protocols/index.md)). |
+| `GET /1.0/manage/operations/{id}` | The state of an operation: `pending`, `done`, `rejected` or `expired`, with the approvals received. |
+| `GET /1.0/manage/events` | WebSocket of live changes (10.1). |
+
+**Opening a session.** The body of `POST /1.0/manage/sessions` carries `mode` (`manager`, `create` or `recover`), the public `session_key` and `reply_key` and:
+
+- in `manager` mode, the presentations of the manager credential that the wallet delivered (item 2 of this section), whose Key Binding JWT has the `did:key` of the session key as `aud`;
+- in `create` mode, and to bind a new node, the node's `binding_code`;
+- in `recover` mode, nothing else: the node only accepts the `kel.recover` operation (item 3).
+
+The node MUST check that the `session_key` of the body is the key that signs the request. It answers with the session id, the entity (if there is one yet) and the inactivity expiry.
+
+### 10.3. Management operations
+
+The `type` of `POST /1.0/manage/operations` and what its `content` carries. The same code goes in the `approval-request` that the managers receive ([protocols, entity management](../protocols/index.md)). Which operations need approval, and from whom, depends on the entity's approval flow, kept in its configuration; `config.update`, `kel.rotate`, `kel.recover`, `manager.remove` and `entity.create` are KEL events and always need the KEL threshold ([client, Approvals](../client/index.md)).
+
+| Code | Operation | `content` |
+|---|---|---|
+| `form.publish` | Publishes a new version of a form. | The form document, without the signature. |
+| `form.withdraw` | Removes a form from the directory entry. | The form code. |
+| `vct.publish` | Publishes a version of credential type metadata. | The metadata. |
+| `request.respond` | Responds to a holder's request. | The thread of the request and the response: `issue` (with the claims of the credential), `result` or `reject` (with an optional reason). |
+| `counter.contact` | Starts an exchange at a counter. | The `almena://contact` link scanned and the hash of the form. |
+| `credential.revoke` | Revokes a credential or a token permission. | The reference to the issuance or to the permission, and an optional reason. |
+| `manager.invite` | Creates a manager invitation. | An optional name or role; the node returns the `almena://invite` link. |
+| `manager.remove` | Removes a manager. | The manager's key in the KEL. |
+| `config.update` | New version of the entity configuration. | The changes: nodes, daily-use keys, mediators and approval flow. |
+| `kel.rotate` | KERI rotation (managers or backup key). | The new keys, thresholds and digests of the next keys. |
+| `kel.recover` | Recovery rotation with the backup key (only in `recover` mode). | The rotation event, signed with the backup key. |
+| `entity.create` | Entity sign-up (only in `create` mode). | The mediators and the digest of the backup key; the node prepares the inception event and the event that seals the first configuration ([client, entity sign-up](../client/index.md)). |
+| `incident.publish` | Publishes an incident notice. | The notice ([incidents, 6](../framework/incidents.md)). |
 
 ## 11. Security and privacy considerations
 

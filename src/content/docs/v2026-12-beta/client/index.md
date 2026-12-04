@@ -47,8 +47,8 @@ flowchart TB
 ### Protection of access and keys
 
 1. **User verification before each sensitive operation.** A wallet MUST require local user verification (device biometrics or an equivalent method, such as a system PIN) before signing, issuing a presentation, authorizing a token, approving an operation as a manager or changing the security configuration.
-2. **Keys in secure storage.** The person's private keys SHOULD be stored in secure storage on the device and MUST NOT leave it in the clear. The key that unlocks the wallet on the device SHOULD be hardware-backed and non-exportable. The person's keys MAY be moved to a new device according to the section "Changing device". Platform signatures use ES256 over P-256 (see [cryptography](../cryptography/index.md)), compatible with that storage.
-3. **Physical security keys (FIDO2): out of v2026-12-beta.** Recovering an identity and authorizing a manager are already solved without them. They may be added later, for example as a guardian or as an entity's backup key.
+2. **Keys in secure storage.** The person's private keys SHOULD be stored in secure storage on the device and MUST NOT leave it in the clear. The key that unlocks the wallet on the device SHOULD be hardware-backed and non-exportable. The person's keys MAY be moved to a new device according to the section "Changing device". Signatures use ES256 over P-256, compatible with that storage, or, for holder keys on a chip that supports ML-DSA, the composite ML-DSA-65 + ES256 (section "Credentials: batches and holder binding"; [cryptography](../cryptography/index.md)).
+3. **Physical security keys (FIDO2): out of v2026-12-beta.** Recovering an identity and authorizing a manager are already solved without them. They may be added later, for example as an entity's backup key.
 
 ### Profile
 
@@ -66,28 +66,29 @@ The specification speaks of **generic capabilities**, never of a vendor. A walle
 | **Local user verification** | Biometrics or system code before each sensitive operation. |
 | **End-to-end encrypted synchronization** | Keeping a copy of a person's seed and data to move them to a new device or recover them. |
 | **System push notifications** | Waking the wallet up when it has messages (optional). |
-| **Proximity communication** | Direct transfer from the old device to the new one. |
 | **Camera** | Scanning QR codes (section "Interaction input"), including the console sign-in code. |
 
-- If a platform does not offer a capability, the wallet MUST still meet the MUST requirements and MAY **limit functions**, warning the person. For example, without synchronization it uses direct transfer; without a hardware store, an encrypted software store, and it does not offer the manager role.
+- If a platform does not offer a capability, the wallet MUST still meet the MUST requirements and MAY **limit functions**, warning the person. For example, without synchronization it uses the migration by QR code; without a hardware store, an encrypted software store, and it does not offer the manager role.
 - A wallet MUST NOT use a capability that gives the platform provider access in the clear to the person's keys or data.
 
 ### Changing device
 
 The user has little technical knowledge, so changing device must be automatic or nearly so, without exporting to files.
 
-1. **One device at a time.** In v2026-12-beta a person uses their wallet on **a single mobile device**. Synchronization and direct transfer serve to move it to a new device or to recover it, not to use two at once: when the wallet is activated on a new device, the previous one MUST stop collecting messages and presenting credentials. What moves is the seed (from which the relationship keys come) and the person's data. **Credentials do not move**: the new device asks the issuer for its own copies, because holder keys do not leave the secure chip (section "Credentials: batches and holder binding"). The console is not a device of the wallet: it keeps nothing.
+1. **One device at a time.** In v2026-12-beta a person uses their wallet on **a single mobile device**. Synchronization and migration serve to move it to a new device or to recover it, not to use two at once: when the wallet is activated on a new device, the previous one MUST stop collecting messages and presenting credentials. What moves is the seed (from which the relationship keys come) and the person's data. **Credentials do not move**: the new device asks the issuer for its own copies, because holder keys do not leave the secure chip (section "Credentials: batches and holder binding"). The console is not a device of the wallet: it keeps nothing.
 2. **Automatic synchronization.** A wallet MAY keep the person's seed and data in a platform synchronization service, provided it is **end-to-end encrypted** and the provider cannot read it, and use it to move to a new device of the same platform. This also solves the loss of the device.
-3. **Direct transfer.** When there is no synchronization (another platform account, another system), the wallet MAY transfer the keys and data from the old device to the new one:
-   1. The new device **shows** a QR code.
-   2. The old device scans it, and both establish an **end-to-end encrypted channel**, with hybrid key agreement (ML-KEM-768 + P-256).
-   3. Both show a **short code** that the person MUST compare before continuing.
-   4. The transfer goes by proximity or over the network, never through a file.
+3. **Migration by QR code.** When there is no synchronization (another platform account, another system), the wallet MUST be able to move to the new device with this process. The old device stops being valid at the end (item 1).
+   1. **QR code.** The new device creates an ephemeral P-256 key and a temporary mailbox at a Mediator Node chosen at random, and **shows** a QR code with an `almena://migrate` link: that key as a `did:key`, the mailbox and its expiry, of a few minutes ([registries, 7](../framework/registries.md)).
+   2. **Keys.** The old device scans it, asks for local user verification and leaves in that mailbox a `migrate-hello` with its own ephemeral hybrid public key (`ALM-MLKEM768-P256`) and a temporary mailbox of its own. It is encrypted with `ECDH-ES+A256KW` for the key in the QR code, which has no room for a hybrid key; it carries nothing secret ([cryptography, 3](../cryptography/index.md)). The new device answers with a `migrate-key`, encrypted for the old device's hybrid key, with its own ephemeral hybrid public key.
+   3. **Short code.** Both show a **six-digit code**: the first 4 bytes, read as a big-endian integer, of the SHA-256 of the JCS of `{"new": <hybrid key of the new device>, "old": <hybrid key of the old device>, "qr": <did:key of the QR code>}` (the keys as `pub` in base64url), modulo 1,000,000 and written with leading zeros. The person MUST compare them and confirm on the old device before anything else is sent.
+   4. **Data.** The old device sends a `migrate-data`, encrypted for the new device's hybrid key, with the seed, the profile's mediators and, for each relationship, the entity's did:keri, its mailbox, the references to the issuances of its credentials, its receipts (with their salts) and its active token permissions. Holder keys, manager keys and credential copies never travel (item 6).
+   5. **End.** The new device confirms with a `migrate-done`. From then on, the old device MUST stop collecting messages and presenting credentials and MUST delete the seed, the keys and the data. The new device derives the relationship keys again and asks each issuer for its own copies with `refill`.
+   6. **Messages.** They are JWE with the algorithms of [registries, 5](../framework/registries.md) whose plaintext is JSON with `type` `urn:almena:msg:migration:1.0:<message>`, delivered to each temporary mailbox as DIDComm forward messages. Nothing goes through a file.
 4. **No third parties.** Under no circumstances may keys be left in the clear outside the person's device. Moving keys to a new device does not affect F2: it publishes nothing.
-5. **Between different platforms.** Each platform's synchronization only works within its ecosystem. Between different platforms, the **direct transfer** of point 3 is used. In v2026-12-beta **there is no Almena synchronization of its own** between platforms: direct transfer is enough, and since credentials belong to the device, only the seed and the person's data move. A synchronization of its own and using several devices at once remain future improvements.
+5. **Between different platforms.** Each platform's synchronization only works within its ecosystem. Between different platforms, the **migration by QR code** of point 3 is used. In v2026-12-beta **there is no Almena synchronization of its own** between platforms: the migration is enough, and since credentials belong to the device, only the seed and the person's data move. A synchronization of its own and using several devices at once remain future improvements.
 6. **Managers.** Manager keys and manager credentials are **not** synchronized or transferred: the new device gets its own (section "Manager keys").
 
-```mermaid title="Changing device by direct transfer"
+```mermaid title="Changing device by migration with a QR code"
 sequenceDiagram
     %% kinds: N=wallet O=wallet
     actor P as Person
@@ -104,7 +105,7 @@ sequenceDiagram
     loop Each credential
         N->>N: Asks the issuer for its own copies (refill)
     end
-    O->>O: Stops collecting messages and presenting credentials
+    O->>O: Stops collecting messages and presenting credentials, and deletes its data
 ```
 
 ### A person's seed
@@ -120,7 +121,7 @@ sequenceDiagram
 2. **Batches.** Each credential is issued in a batch of **10 copies**, each with its own holder key. The wallet uses a different copy in each presentation, so that two verifiers cannot link them by the key. When **fewer than 3** remain, the wallet automatically asks the issuer for more. If they run out and the issuer does not respond, the wallet SHOULD warn the person before reusing a copy. A manager credential is the exception: it is issued in a single copy (section "Manager credential").
 3. **Presentation.** The wallet presents the copy with a **Key Binding JWT** signed with its holder key, which includes the verifier's `nonce` and audience (`aud`). That way the verifier knows that whoever presents has the key and that the presentation is for it, and it cannot reuse it with someone else.
 4. **Against credential trafficking.**
-   1. Holder keys MUST live in the device's **secure chip**, be non-exportable and require a **fingerprint or PIN** on each presentation. Copying the credential to another device is useless without the key.
+   1. If the device has a secure chip, holder keys MUST live in that **secure chip**, be non-exportable and require a **fingerprint or PIN** on each presentation. Copying the credential to another device is useless without the key. A device without a secure chip follows item 3.
    2. **Post-quantum.** If the chip supports ML-DSA, holder keys MUST be composite **ML-DSA-65 + ES256**; otherwise, ES256 ([cryptography](../cryptography/index.md)). All the copies of a batch use the same algorithm.
    3. **Without a secure chip.** If the device has no secure chip, the wallet MAY store holder keys in an encrypted software store, warning the person that it is less secure. The wallet MUST declare it when it asks for the credential, and each verifier decides whether to accept it (P10). Such a device MUST NOT hold **manager keys or manager credentials**: to be a manager, the person needs a device with a secure chip.
    4. **Where the keys are.** In each issuance `request` and each `refill`, the wallet declares where it keeps the holder keys: `hardware` (the secure chip) or `software` (`holder_key_storage`, [protocols](../protocols/index.md)). The issuer writes it in each copy as a claim that is always disclosed, and MAY refuse to issue with `software`; for a manager credential it MUST refuse. The verifier sees it and decides (P10). It is a declaration, not a proof: a manipulated wallet could lie ([threat model, T-19](../framework/threat-model.md)). A proof signed by whoever publishes the wallet is left for a later version. The algorithm needs no declaration: it can be seen in the holder key itself (`cnf`) and in the Key Binding JWT.
@@ -148,35 +149,10 @@ sequenceDiagram
 ### Recovery of a person
 
 1. **By default, the platform's synchronization.** If the wallet kept the seed and data in the platform's synchronization (section "Changing device"), the new device recovers them from there.
-2. **Trusted contacts (second route).** A wallet MAY offer social recovery:
-   1. The seed is split with **Shamir into 5 shares**, of which **3** are enough, among trusted contacts (guardians) chosen by the person.
-   2. Before approving, each guardian MUST verify the person **out of band**, in person or by phone call.
-   3. Recovery has a **48-hour wait** that the person's old device, if they still have it, can **cancel**.
-   4. A guardian only knows that they hold a share; they do not see the person's relationships or data.
-3. **Recovery kit (optional).** For advanced users, the wallet MAY show the seed as **BIP39** words.
-4. **Data.** With the platform's synchronization, the wallet also recovers its data and asks each issuer for **new copies** of its credentials, because holder keys are not recovered. With the guardians or the recovery kit, only the seed is recovered: the person recovers each relationship by contacting the entity again (section "A person's seed", item 4).
+2. **Recovery kit (optional).** For advanced users, the wallet MAY show the seed as **24 BIP39 words** (English list). The words encode the 32 bytes of the seed directly as BIP39 entropy, with its checksum: they MUST NOT go through BIP39's PBKDF2 or carry a passphrase, and the 32 bytes recovered are the SLIP-10 seed itself ([cryptography, 5](../cryptography/index.md)).
+3. **Trusted contacts: future.** Recovery with guardians among whom the seed is shared out is not part of v2026-12-beta, because it needs communication between persons, which is also left for later ([network, 6.0](../framework/network.md)).
+4. **Data.** With the platform's synchronization, the wallet also recovers its data and asks each issuer for **new copies** of its credentials, because holder keys are not recovered. With the recovery kit, only the seed is recovered: the person recovers each relationship by contacting the entity again (section "A person's seed", item 4).
 5. **Manager role.** Manager keys are not recovered with the seed. A manager who loses their device is added again by the other managers with a rotation or, if they cannot reach the threshold, with the entity's backup key, and the entity issues them a new manager credential (section "Manager keys").
-
-```mermaid title="Recovery with guardians (3 of 5)"
-sequenceDiagram
-    %% kinds: W=wallet O=wallet
-    actor P as Person (new phone)
-    participant W as New wallet
-    actor G as Guardians (3 of 5)
-    participant O as Old device
-    P->>W: Starts recovery
-    W->>G: Asks each guardian for their share
-    G->>P: Verify the person out of band (in person or by phone)
-    G->>W: Each one approves and sends their share
-    W->>O: Notice: recovery in progress
-    Note over W,O: 48-hour wait, which the old device can cancel
-    alt Not cancelled
-        W->>W: Rebuilds the seed with 3 shares
-        W->>P: Seed recovered: contact each entity again to recover each relationship
-    else Cancelled from the old device
-        W->>P: Recovery stopped
-    end
-```
 
 ### Interaction input: QR codes and deep links
 
@@ -232,8 +208,12 @@ Signing in reuses the [verification flow](../protocols/index.md): the console ac
 
 1. **Signed in the wallet.** Every operation that requires a manager's approval (publishing a form, a KEL event or a new version of the entity configuration, adding a manager, the operations the entity's approval flow covers) is prepared in the console and sent by the entity node to the wallet of each manager who must approve it, over their relationship ([protocols](../protocols/index.md)).
 2. **What the manager sees.** The wallet MUST show the manager, in plain language, the entity, the operation and its consequences, and MUST require local user verification before signing.
-3. **Approval flow.** Each entity configures its own flow: a specific manager can act alone (1 of N) or approval can be joint, with the number the entity decides. No minimum is imposed. Each entity is responsible for managing manager additions and removals properly so as not to lock itself out. The console SHOULD warn, without preventing it, when a removal would leave the remaining managers unable to reach the threshold, which then only the backup key could fix (section "Manager keys").
-4. **Audit.** Each approval is kept in the entity's internal audit log, signed by the manager who gave it ([network, 7.2](../framework/network.md)).
+3. **Two layers.** What an operation needs depends on what it touches:
+   1. **KEL threshold.** KEL events (rotations, recovery and each new version of the entity configuration, and therefore adding or removing managers and changing the approval flow itself) always need the M-of-N threshold of the KEL ([network, 6.4.2](../framework/network.md)).
+   2. **Approval flow.** The other operations ([interface, 10.3](../interface/index.md)) follow the entity's **approval flow**, which is part of the entity configuration: it is public, sealed in the KEL, and only changes with the KEL threshold. For each operation code, the flow says which managers can approve it (by their key in the KEL, or any of them) and how many approvals it needs. It MAY also have a rule for opening a console session (section "Signing in to the console"). An operation without a rule needs the KEL threshold. No minimum is imposed: a rule can let a specific manager act alone (1 of N).
+   3. **Check.** The entity node MUST execute an operation only when the approvals it has received meet the rule of the current configuration, and the console MUST show which rule applies before sending it.
+4. **Responsibility.** Each entity is responsible for managing manager additions and removals properly so as not to lock itself out. The console SHOULD warn, without preventing it, when a removal would leave the remaining managers unable to reach the threshold, which then only the backup key could fix (section "Manager keys").
+5. **Audit.** Each approval is kept in the entity's internal audit log, signed by the manager who gave it ([network, 7.2](../framework/network.md)).
 
 ### Manager credential
 
@@ -245,14 +225,14 @@ Signing in reuses the [verification flow](../protocols/index.md): the console ac
 
 1. **One key per entity.** Each manager has, on their mobile device and for each entity they manage, their own **manager key** in the hardware store, with its pre-rotation key. They are the entity's **KERI rotation keys**: they sign the KEL events and the manager's approvals. In v2026-12-beta they are ES256, because CESR does not yet define codes for ML-DSA ([cryptography, 4](../cryptography/index.md)). They MUST NOT be synchronized, transferred or kept on a node or on the console.
 2. **One person, one vote.** Each manager has a single key per entity, so each one counts as one vote in the KEL's M-of-N threshold.
-3. **Changing device.** A KEL rotation replaces the key of the old device with that of the new one. It follows the entity's **approval flow**: if the manager can act alone, they approve it from the old device; if approval is joint, the other managers needed approve it too. The old key is left without any signing power, and the entity issues a manager credential for the new device and revokes the old one.
-4. **Losing the device.** If a manager loses their device, the others remove its key with a rotation, according to the approval flow, and add the new one when they have it. If the remaining managers cannot reach the threshold, for example because the entity has a single manager, the entity recovers control with its **backup key**.
-5. **Backup key.** It exists so that an entity whose managers cannot reach the threshold is not locked out for good. It uses KERI's **reserve** mechanism: the KEL only carries its hash, among the next keys, with enough weight to perform a rotation on its own, and normal rotations keep it in reserve without revealing it (partial rotation). It is not among the current keys, so it signs nothing in day-to-day operation.
-   1. **Creation.** The console MUST generate it at the entity's sign-up and show it once as a **sheet to print**: the entity's name and AID, its private key as **24 BIP39 words** (English list) and a QR code with the AID and the words, separated by spaces. The console MUST NOT keep it and, before finishing, MUST explain to the manager that whoever has the sheet can take control of the entity, so it must be kept like a recovery phrase, and ask them to confirm that they have kept it.
+3. **Changing device.** A KEL rotation replaces the key of the old device with that of the new one. It needs the **KEL threshold**: if the threshold is 1, the manager approves it alone from the old device; otherwise, the other managers needed approve it too. The old key is left without any signing power, and the entity issues a manager credential for the new device and revokes the old one.
+4. **Losing the device.** If a manager loses their device, the others remove its key with a rotation, with the KEL threshold, and add the new one when they have it. If the remaining managers cannot reach the threshold, for example because the entity has a single manager, the entity recovers control with its **backup key**.
+5. **Backup key.** It exists so that an entity whose managers cannot reach the threshold is not locked out for good. It uses KERI's **reserve** mechanism: the KEL only carries its hash, among the next keys, with enough weight to perform a rotation on its own, and normal rotations keep it in reserve without revealing it (partial rotation). It is not among the current keys, so it signs nothing in day-to-day operation. **Thresholds:** the current threshold `kt` is M, unweighted, over the managers' keys; the next threshold `nt` is weighted, with `"1/M"` for each manager's next key and `"1"` for the backup key, so M managers or the backup key alone can rotate. Each rotation that changes the managers or M recomputes both.
+   1. **Creation.** The console MUST generate it at the entity's sign-up and show it once as a **sheet to print**: the entity's name and AID, its private key as **24 BIP39 words** (English list), which encode its 32 bytes directly as BIP39 entropy, without PBKDF2 or passphrase; those bytes, read as a big-endian integer, are the P-256 private key, and the console MUST generate a new one if it is not between 1 and n − 1 and a QR code with the AID and the words, separated by spaces. The console MUST NOT keep it and, before finishing, MUST explain to the manager that whoever has the sheet can take control of the entity, so it must be kept like a recovery phrase, and ask them to confirm that they have kept it.
    2. **Use.** Whoever has the sheet opens the console in **recovery mode** (section "Signing in to the console"), signs in with their wallet and gives the console the sheet, by camera or by typing the words. The wallet generates a new manager key. The console prepares a **recovery rotation** that removes the keys the person indicates (the lost ones, or an attacker's), adds the new one and sets a new backup key; the person approves it in their wallet and the console signs it with the sheet. The used sheet is left without any signing power, the console shows the new sheet to print and keeps neither, and the entity issues the person their manager credential. If the entity has also lost its nodes, the person chooses a new one as at sign-up, and the same rotation seals the new configuration ([network, 6.4.2](../framework/network.md)).
-   3. **Lost or stolen sheet.** The managers replace it with a new sheet through a rotation, according to the approval flow. If it may have been stolen, they SHOULD do it at once: whoever uses it first takes control of the entity.
-   4. **Removal.** An entity with several managers MAY remove the backup key with a rotation, according to its approval flow. The console SHOULD warn that, without it, if the managers cannot reach the threshold the entity is locked out for good.
-6. **Post-quantum.** While the KEL only accepts P-256 keys, pre-rotation protects control of the entity ([cryptography, 4](../cryptography/index.md)). A later version will allow ML-DSA manager keys and will require at least one post-quantum signature in each approval.
+   3. **Lost or stolen sheet.** The managers replace it with a new sheet through a rotation, with the KEL threshold. If it may have been stolen, they SHOULD do it at once: whoever uses it first takes control of the entity.
+   4. **Removal.** An entity with several managers MAY remove the backup key with a rotation, with the KEL threshold. The console SHOULD warn that, without it, if the managers cannot reach the threshold the entity is locked out for good.
+6. **Post-quantum.** While the KEL only accepts P-256 keys, pre-rotation protects rotations but not what the current keys sign; that risk is accepted in v2026-12-beta ([cryptography, 4](../cryptography/index.md)). A later version will allow ML-DSA manager keys and will require at least one post-quantum signature in each approval.
 
 ### Entity sign-up (*onboarding*)
 
@@ -262,8 +242,8 @@ Signing in reuses the [verification flow](../protocols/index.md): the console ac
 4. The person's wallet generates their **manager key** and its pre-rotation key for the new entity.
 5. The console generates the entity's **backup key** and shows its sheet to print (section "Manager keys").
 6. The console assigns the entity **3 mediators at random** from the node directory ([network, 6.1](../framework/network.md)). It does not ask for witnesses, because Almena does not use them ([network, 1.2](../framework/network.md)).
-7. The console prepares the first **entity configuration**, with the entity node, its keys and its mediators ([network, 6.4.2](../framework/network.md)), and the KERI **inception event**: its AID, the manager key, the pre-rotation commitment, the hash of the backup key and the seal of that configuration. The manager signs it in their wallet and the entity node publishes both.
-8. When signing the inception event, the wallet opens its relationship with the new entity: it derives its did:peer:4 and sends a `request` for the manager credential. The entity issues the founding manager their **manager credential** over that relationship.
+7. The console prepares the KERI **inception event**: the manager key, the pre-rotation commitment and the hash of the backup key, without any seal. With the AID that results from it, it prepares the first **entity configuration**, with the entity node, its keys and its mediators, and the **next KEL event**, which carries the seal of that configuration ([network, 6.4.2](../framework/network.md)). The manager signs both events in their wallet with a single approval, and the entity node publishes the KEL and the configuration.
+8. When signing those events, the wallet opens its relationship with the new entity: it derives its did:peer:4 and sends a `request` for the manager credential. The entity issues the founding manager their **manager credential** over that relationship.
 9. Verification by Almena Trust is a later, separate step.
 
 ```mermaid title="Entity sign-up"
@@ -284,9 +264,9 @@ sequenceDiagram
     C->>M: Backup key sheet to print (the console does not keep it)
     M->>C: Confirms that they have kept it
     C->>R: Reads the node directory and assigns 3 random mediators
-    C->>W: Inception event to sign
+    C->>W: Inception event and the event that seals the configuration, to sign
     M->>W: Approves (biometrics or PIN)
-    W->>N: Signed inception event
+    W->>N: Both events, signed
     N->>R: Publishes the KEL and the configuration
     W->>N: request: manager credential (opens the relationship)
     N->>W: issue: manager credential
@@ -350,11 +330,10 @@ Simplicity for non-technical persons comes first (P2), and that includes persons
 
 The general view is in the [threat model](../framework/threat-model.md).
 
-- **Lost or stolen phone.** Every sensitive operation asks for biometrics or a PIN, and the keys do not leave the chip. The person recovers with the platform's synchronization or with their guardians, and asks the issuers for new copies.
+- **Lost or stolen phone.** Every sensitive operation asks for biometrics or a PIN, and the keys do not leave the chip. The person recovers with the platform's synchronization or with their recovery kit, and asks the issuers for new copies.
 - **Sign-in code of another console.** An attacker could show a manager the sign-in QR code of a console they control. The wallet SHOULD remind the manager to scan only codes shown on their own screen. Even then, that console could only read and prepare; approvals are always signed apart.
 - **The seed on screen.** When the wallet shows the seed (for example, as BIP39 words), it SHOULD warn the person and prevent screenshots where the platform allows it.
 - **Lock screen.** Push notices are empty. The wallet SHOULD NOT show personal data in its notifications on the lock screen.
-- **Guardians.** They only hold a share and do not see the person's data. The out-of-band verification is what stops someone posing as the person.
 - **Shared computers.** The console keeps nothing after the session, so using it on a computer that is not one's own exposes no keys or data once the session is closed.
 
 ## Open questions

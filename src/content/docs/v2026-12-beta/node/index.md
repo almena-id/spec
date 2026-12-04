@@ -24,8 +24,8 @@ A conformant node:
 
 1. On its first start, the node MUST generate its key and its identity: a **transferable KERI AID** ([network, 6.2](../framework/network.md)).
 2. It MUST keep that identity between starts and MAY rotate its key without changing identifier.
-3. Its network identifier (*PeerId*) MUST be bound to its AID with a signed association, which it publishes in its entry (2.3). The PeerId is its position in the DHT: if it changes, the entry period starts again ([network, 1.1.1 and 6.2](../framework/network.md)).
-4. **Recovery with the same identity files** ([network, 6.2.1](../framework/network.md)): before operating, the node MUST check with several nodes that the last heartbeat of that identity is older than **T** (5.1). If it is active, it MUST NOT start. If a node sees more recent heartbeats signed with its own identity, it MUST stop. After a recovery it SHOULD rotate the key.
+3. Its network identifier (*PeerId*) comes from its own libp2p key, an **ECDSA P-256** key that the node MUST generate on its first start and keep with its identity, separate from the AID's key. It MUST be bound to its AID with a **cross-signed** association, which it publishes in its entry (2.3): the entry, signed by the AID, carries the PeerId, and also carries `peer_sig`, an ES256 signature of the PeerId key over the AID ([network, 8.1](../framework/network.md)). That key does not rotate: replacing it gives a new PeerId. The PeerId is its position in the DHT: if it changes, the entry period starts again ([network, 1.1.1 and 6.2](../framework/network.md)).
+4. **Recovery with the same identity files** ([network, 6.2.1](../framework/network.md)): before operating, the node MUST read from the network the last heartbeat of that identity (6.1), from several nodes, and check that it is older than **T** (5.1). If it is active, it MUST NOT start. If a node sees more recent heartbeats signed with its own identity, it MUST stop. After a recovery it SHOULD rotate the key.
 
 ### 2.2. Clock
 
@@ -36,14 +36,14 @@ A conformant node:
 
 ### 2.3. Heartbeats and entry
 
-1. An active node MUST emit a signed **heartbeat** with an increasing counter and its time **every minute** (6.1).
-2. It MUST publish its signed **entry** in the DHT (PeerId; disk and upload it contributes; address and read URL, one of each per relay if it is behind relays; complementary function if it has one and, for a Mediator Node, its DIDComm URL and its encryption key; entry date; and implementation and version for information only) and renew it before it expires after **24 h** ([network, 8.1](../framework/network.md)).
+1. An active node MUST emit a signed **heartbeat** with an increasing counter and its time **every minute**, publish it to the custodians of its name and send it to the neighbours that measure its clock (6.1).
+2. It MUST publish its signed **entry** in the DHT (PeerId; disk and upload it contributes; address and read URL, one of each per relay if it is behind relays; management key ([interface, 10.1](../interface/index.md)); complementary function if it has one and, for a Mediator Node, its DIDComm URL and its encryption key; entry date; and implementation and version for information only) and renew it before it expires after **24 h** ([network, 8.1](../framework/network.md)).
 3. To leave, it SHOULD publish a signed **withdrawal entry**.
 4. During the **entry period** (7 days, counted from its custodians' acknowledgements, [network, 6.2.2](../framework/network.md)) it works, but it is neither a custodian nor a mediator.
 
 ### 2.4. DHT and queries
 
-1. The node MUST take part in the DHT with **libp2p** and **Kademlia**, under the protocol identifier `/almena/kad/1.0.0` ([network, 1.1.1](../framework/network.md), [registries, 2](../framework/registries.md)). It locates each piece of data by its hash or, if it changes, by its name ([network, 1.2](../framework/network.md)).
+1. The node MUST take part in the DHT with **libp2p** and **Kademlia**, under the protocol identifier `/almena/kad/1.0.0` ([network, 1.1.1](../framework/network.md), [registries, 2](../framework/registries.md)). It locates each piece of data by its hash or, if it changes, by its name ([network, 1.2](../framework/network.md)). It MUST keep a full local copy of the node directory, kept up to date through the gossipsub topic `/almena/nodes/1.0.0` ([network, 8.1](../framework/network.md)).
 2. It MUST answer any network query: if it does not have the data, it locates it, fetches it and serves it. It MAY keep it in cache for at most **24 h**.
 3. It MUST verify by hash and signature everything it receives, whether from a custodian, a cache or a wallet, and MUST reject whatever is not valid ([conformance, layer 1](../framework/conformance.md)).
 
@@ -58,10 +58,10 @@ A conformant node:
 
 1. The node MUST accept the custody the network assigns to it: it is a custodian of a piece of data if it is among the **k** eligible nodes closest to its hash (for data that changes, to its name, such as the AID of a KEL, [network, 1.2](../framework/network.md)), skipping those in the same network or behind the same relay and the entity nodes of the entity itself. It computes eligibility only with public, signed data, like every node ([network, 4](../framework/network.md)).
 2. It MUST contribute the v2026-12-beta **minimums**: 10 GB of disk, 2 Mbps upload and 95 % availability ([network, 5.1](../framework/network.md)), and declare in its entry the disk and upload it contributes (2.3).
-3. If one of the k custodians of a piece of data has had **no heartbeats for 1 hour** and this node is the next closest, it MUST copy the data from the others (**re-replication**).
+3. If one of the k custodians of a piece of data has had **no heartbeats for 1 hour** and this node is the next closest, it MUST copy the data from the others (**re-replication**). Every hour it MUST also recompute the k custodians of each piece of data it keeps and send it to any eligible node that has entered that set; if it drops out of the set itself, it keeps its copy until the new custodian acknowledges it ([network, 4](../framework/network.md)).
 4. It MUST answer **storage challenges** (6.5).
 5. Before storing a new activity record it MUST check its signature with the record key that the entity configuration gave when it was signed (not only the current one, [network, 6.4.2](../framework/network.md)), the continuity of its hash chain (a late record is accepted even if the previous one is missing, 2.2), its time (2.2) and the entity's quota (2.8). If anything fails, it MUST reject it.
-6. For each KEL in its custody it MUST apply KERI's **first-seen** rule: keep the first version it sees of each event and not replace it, except with a recovery rotation as KERI allows. If another version signed by the entity arrives for the same position, it MUST keep it too as proof of **duplicity** and serve it with the KEL ([network, 1.2](../framework/network.md)).
+6. For each KEL in its custody it MUST apply KERI's **first-seen** rule: keep the first version it sees of each event and not replace it, except with a recovery rotation as KERI allows. If another version signed by the entity arrives for the same position, it MUST keep it too as proof of **duplicity** and serve it with the KEL ([network, 1.2](../framework/network.md)). As custodian of a record position, it MUST keep every distinct record signed by the entity for that position, check that its `node` and `seq` are those of the name, and serve them all ([network, 7.1](../framework/network.md)).
 7. It MUST NOT offer any operation to delete or modify records ([network, 7.3](../framework/network.md)). The only data it deletes is expired data, which it MUST NOT store, replicate or serve ([network, 1.1.1](../framework/network.md)).
 8. **Validation by type.** Before storing a piece of data it MUST check, besides its hash or its name, what its type requires, according to this table ([registries, 6](../framework/registries.md)). If anything fails, it MUST reject it (6.4).
 
@@ -72,7 +72,8 @@ A conformant node:
 | `directory-entry`, `form`, `vct-metadata`, `status-list`, `incident` | The entity's issuing key, the one its configuration gave when it was signed | In data located by name, that the name matches whoever signs and that the `version` (in `status-list`, the `iat`) is higher than the one it keeps ([network, 1.2](../framework/network.md)). |
 | `record` | The entity's record key | Item 5. |
 | `trust-credential` | Almena Trust | That its subject is the entity in the name. |
-| `node-entry` | The node's AID | That the name is that AID and that the `version` is higher than the one it keeps. |
+| `node-entry` | The node's AID | That the name is that AID, that the `version` is higher than the one it keeps and that `peer_sig` is valid for the PeerId it carries. |
+| `heartbeat` | The node's AID | That the name is that AID, that the `counter` is higher than the one it keeps and that its `time` is not ahead of its own clock by more than the margin (network, 5.1). |
 | `evidence` | The node that generates it | That the signed messages it carries prove what it says (6.6). |
 
 9. **Age and evidence of a node.** For each node entry in its custody, it MUST keep its acknowledgement of the first version it received with that PeerId and the evidence about that node (6.6), and serve them with the entry ([network, 6.2.2 and 8.1](../framework/network.md)).
@@ -153,20 +154,24 @@ Messages that nodes exchange. All of them are signed with the key of the node th
 
 | Message | Fields of `body` |
 |---|---|
-| `heartbeat` (6.1) | `counter` and `time` (UTC, with milliseconds, for clock monitoring). |
+| `heartbeat` (6.1) | `heartbeat`: the heartbeat as published (6.1). |
 | `entry` (6.2) | `entry`: the node's entry or its withdrawal, as published ([network, 8.1](../framework/network.md)). |
 | `get` (6.3) | `key`: the hash or the name of the data. |
 | `data` (6.3) | `key`, `data` (the data as published) and `acks` (the custodians' acknowledgements, 6.4). |
 | `publish` (6.4) | `key` and `data`. |
 | `publish-ack` (6.4) | `key` and, for a record that arrives after the margin, `late`. The custodian is `from`. |
 | `publish-reject` (6.4) | `key` and `reason` (an error code, [interface, 9](../interface/index.md)). |
-| `challenge` (6.5) | `key` (the hash or name of the data, as in custody) and `nonce` (32 random bytes, in base64url). |
+| `challenge` (6.5) | `key` (the hash or name of the data, as in custody), `hash` (for data located by name, the hash of the version the challenger expects) and `nonce` (32 random bytes, in base64url). |
 | `challenge-response` (6.5) | `key`, `nonce`, `hash` (the hash of the version of the data it keeps) and `proof`: the SHA-256 of the nonce followed by the bytes of that version, in base64url. |
 | `evidence` (6.6) | `node` (AID of the node concerned), `kind` (`custody` or `duplicity`) and `proof` (the signed messages). |
 
 ### 6.1. Heartbeat
 
-It contains the node's AID, an increasing counter and its time. It serves for availability, identity recovery (2.1) and clock monitoring (2.2).
+It is a JWS signed by the node, of type `urn:almena:data:heartbeat:1`, with its AID, an increasing `counter` and its `time` (UTC, with milliseconds). It serves for availability, identity recovery (2.1) and clock monitoring (2.2).
+
+1. **Publication.** The node publishes it with `publish` (6.4) as data located by name, `urn:almena:data:heartbeat:1:<AID>`. Its custodians keep only the one with the highest `counter` and, like any data, serve it to whoever asks with `get` (6.3).
+2. **Reading.** Whoever needs to know whether a node is active (re-replication, 2.6; recovery of an identity, 2.1; eligibility of custodians, [network, 4](../framework/network.md)) reads its last heartbeat with `get` and uses its `time`.
+3. **Clock.** The node also sends it in a `heartbeat` message to the neighbours with which it measures its clock (2.2), which compare its `time` with their own.
 
 ### 6.2. Entry and withdrawal
 
@@ -182,7 +187,7 @@ Delivery of a piece of data to its k custodians. Each custodian validates it (2.
 
 ### 6.5. Storage challenge
 
-Once a day, a randomly chosen neighbour sends each custodian a random **nonce** for a piece of data in its custody. The custodian answers with the **SHA-256 of the nonce followed by the data**, which it can only compute if it keeps the whole piece of data. The neighbour gets the data by its hash from another custodian or a cache and computes the same value. If it matches, a signed acknowledgement is left. If it does not, the neighbour generates evidence (6.6), which anyone who has the data can check, and the data is re-replicated. If it does not respond, it is not proof for others: the neighbour keeps its own copy of the data ([network, 9](../framework/network.md)). For data that changes, the response states which version it used (its hash).
+Once a day, a randomly chosen neighbour sends each custodian a random **nonce** for a piece of data in its custody. The custodian answers with the **SHA-256 of the nonce followed by the data**, which it can only compute if it keeps the whole piece of data. The neighbour gets the data by its hash from another custodian or a cache and computes the same value. If it matches, a signed acknowledgement is left. If it does not, the neighbour generates evidence (6.6), which anyone who has the data can check, and the data is re-replicated. If it does not respond, it is not proof for others: the neighbour keeps its own copy of the data ([network, 9](../framework/network.md)). For data that changes, the challenge names the version the challenger expects (`hash`) and the response states which version the custodian used. If the custodian has a more recent valid version, it answers with that one; if the challenger has a more recent one, it sends it to the custodian, and there is no evidence. **Evidence rule:** a response is only `custody` evidence if its `proof` does not match the bytes of the version whose `hash` the custodian itself signed in that response; anyone who obtains that version can check it, so a challenger cannot fabricate it.
 
 ```mermaid title="Storage challenge and re-replication"
 sequenceDiagram

@@ -41,7 +41,7 @@ Ningún nodo está obligado a guardar toda la información de la red, para que l
 
 El **directorio público de entidades** es el primer caso de esta política: cada entrada es un dato firmado por la entidad (su did:keri, nombre, sector, formularios y un enlace a su credencial de Almena Trust), guardado en k custodios y localizable desde cualquier nodo.
 
-**Entrada del directorio de entidades.** Firmada por la entidad, contiene: su did:keri; su nombre legal y, opcionalmente, un nombre comercial; su país (ISO 3166-1) y su sector (clasificación ISIC de la ONU, que es global); su dominio web; los idiomas en los que atiende; sus formularios (por cada uno, su código y el hash de su versión activa); el enlace a su credencial de Almena Trust, si la tiene; y la fecha de publicación. Los buzones no van en la entrada, porque ya están en la configuración de la entidad (6.4.2).
+**Entrada del directorio de entidades.** Firmada por la entidad, contiene: su did:keri; su nombre legal y, opcionalmente, un nombre comercial; su país (ISO 3166-1) y su sector (clasificación ISIC de la ONU, que es global); su dominio web; los idiomas en los que atiende; sus formularios (por cada uno, su código y el hash de su versión activa); el enlace a su credencial de Almena Trust, si la tiene; `incidents`, los hashes de red de todos sus avisos de incidente ([incidentes, 6](incidents.md)), una lista que solo crece; y la fecha de publicación. Los buzones no van en la entrada, porque ya están en la configuración de la entidad (6.4.2).
 
 ### 1.2. Información mutable
 
@@ -57,11 +57,14 @@ El **directorio público de entidades** es el primer caso de esta política: cad
 | KEL | El AID de la entidad. |
 | Entrada del directorio de entidades (1.1.1) | `urn:almena:data:directory-entry:1:<AID>` |
 | Ficha de un nodo (8.1) | `urn:almena:data:node-entry:1:<AID del nodo>` |
+| Último latido de un nodo (6.2) | `urn:almena:data:heartbeat:1:<AID del nodo>` |
+| Posición de un registro de actividad en su cadena (7.1) | `urn:almena:data:record-pos:1:<AID de la entidad>:<AID del nodo de entidad>:<seq>` |
 | Lista de revocación | `urn:almena:data:status-list:1:<AID del emisor>:<número>`, que es el `status.uri` de cada credencial |
 | Metadatos de un tipo de credencial | `urn:almena:data:vct-metadata:1:<vct>` |
 | Credencial de Almena Trust | `urn:almena:data:trust-credential:1:<AID de la entidad>` |
 
-- **Vale la versión más reciente.** Cada versión de un dato localizado por nombre lleva un número creciente, `version`, dentro de lo firmado (una lista de revocación usa su `iat`). Los custodios guardan solo la más alta, y quien lee rechaza una versión más baja que otra que ya haya visto. El KEL sigue sus propias reglas (arriba).
+- **Vale la versión más reciente.** Cada versión de un dato localizado por nombre lleva un número creciente, `version`, dentro de lo firmado (una lista de revocación usa su `iat`, y un latido su `counter`). Los custodios guardan solo la más alta, y quien lee rechaza una versión más baja que otra que ya haya visto. El KEL sigue sus propias reglas (arriba).
+- **Las posiciones de registro lo guardan todo.** Los custodios de una posición de registro no guardan solo el más reciente: guardan cada registro distinto firmado por la entidad para esa posición, además de guardar cada uno por su hash. Dos de ellos son la prueba de una duplicidad (7.3).
 - **Todo lo demás no cambia nunca:** formularios, configuraciones de entidad, registros, avisos de incidente y evidencias. Una versión nueva es un dato nuevo, con otro hash.
 
 > La caché de un nodo no lo convierte en custodio: una copia en caché puede desaparecer en cualquier momento; solo la custodia asignada cuenta para la persistencia.
@@ -94,8 +97,10 @@ En la v2026-12-beta los custodios se asignan con la **DHT**, sin sorteo ni époc
 
 - **Los k más cercanos.** Los custodios de un dato son los **k nodos** (5.1) cuyo **PeerId** está más cerca de la clave del dato según la distancia de Kademlia, tal como la calcula libp2p (1.1.1). La clave es el texto, en UTF-8, de su hash o, en lo que cambia, de su nombre (1.2). Como el hash depende del contenido, la entidad no elige dónde se guarda. Un KEL, que crece con cada evento, se localiza por su AID en lugar de por su hash (1.2).
 - **Una lista para todos.** La elegibilidad se calcula solo con datos públicos y firmados, para que dos nodos con el mismo directorio de nodos calculen los mismos custodios. Un nodo es elegible si su ficha está vigente (8.1), ha terminado su periodo de entrada según los acuses de sus custodios (6.2.2), su ficha declara al menos los mínimos (5.1) y no está excluido por evidencias que cualquiera puede comprobar (8.1). Nunca un nodo de entidad de la propia entidad (6.4).
+- **Red pequeña.** Si hay menos de k nodos elegibles, por ejemplo en una red recién creada, los elegibles se completan hasta k con los nodos aún en su periodo de entrada que tengan una ficha vigente y declaren los mínimos, del más antiguo al más reciente según el primer acuse de su ficha (6.2.2). La misma regla se aplica a la asignación de mediadores (6.1). Se calcula con datos públicos, así que todos los nodos obtienen la misma lista, y deja de aplicarse sola en cuanto hay k nodos elegibles.
 - **Diversidad.** Al recorrer los más cercanos, se salta un nodo si ya hay otro custodio en su misma red, es decir, en el mismo rango de direcciones según las direcciones de sus fichas (5.1), o detrás del mismo relay (6.3). Si no hay k nodos en redes distintas, los más cercanos de los saltados completan los que faltan.
-- **Re-replicación.** Si un custodio lleva 1 hora sin emitir latidos (5.1), el siguiente nodo más cercano copia el dato desde los demás custodios. Así siempre hay k copias. Cada nodo lo juzga con lo que observa él mismo; si dos nodos lo ven distinto, como mucho hay una copia de más, que no hace daño.
+- **Re-replicación.** Si un custodio lleva 1 hora sin emitir latidos (5.1), según su último latido en la red (6.2), el siguiente nodo más cercano copia el dato desde los demás custodios. Así siempre hay k copias. Cada nodo lo juzga con lo que observa él mismo; si dos nodos lo ven distinto, como mucho hay una copia de más, que no hace daño.
+- **Nodos nuevos más cercanos.** Cada hora, cada custodio recalcula los k custodios de cada dato que guarda. Si un nodo elegible ha entrado en ese conjunto, por ejemplo porque acaba de terminar su periodo de entrada, el custodio MUST enviarle el dato. El custodio que sale del conjunto conserva su copia hasta tener el acuse firmado del nuevo custodio (6.2.2) y entonces MAY borrarla. Un nodo que recibe datos así los comprueba como si fueran una publicación nueva ([nodo, 2.6](../node/index.md)).
 - **Por qué basta.** Los datos van firmados, así que un custodio no puede falsificarlos; como mucho podría retenerlos. Eso se mitiga con las k copias, las cachés (1.1.1) y los Archive Nodes (6).
 - **Futuro (fuera de la v2026-12-beta).** Asignación por azar verificable con una semilla pública por época y rotación periódica de custodios, para que ni siquiera generando muchas identidades de nodo se pueda acercar uno a datos concretos.
 
@@ -228,7 +233,7 @@ sequenceDiagram
 - **Independiente de entidades y personas.** Un nodo se conecta a la red y aporta recursos sin tener configurada ninguna entidad ni ninguna persona.
 - **Estable.** El nodo conserva su identidad en cada conexión. Si se borra, el siguiente arranque genera una identidad nueva, y se pierde el historial de la anterior.
 - **Rotación.** Como el AID es transferible, el nodo puede rotar su clave sin cambiar de identificador. Su posición en la DHT es su PeerId (sección 4), que no cambia al rotar la clave del AID. Si el nodo cambia de PeerId, lo publica en su ficha y vuelve a empezar su periodo de entrada (6.2.2).
-- **Latidos.** Un nodo activo MUST emitir periódicamente un **latido** firmado con un contador creciente. La monitorización entre pares lo registra (sección 9).
+- **Latidos.** Un nodo activo MUST emitir periódicamente un **latido** firmado con un contador creciente. Lo publica en la red como dato localizado por nombre, `urn:almena:data:heartbeat:1:<AID>` (1.2), cuyos custodios guardan solo el más reciente, de modo que cualquier nodo puede leer cuándo estuvo activo un nodo por última vez ([nodo, 6.1](../node/index.md)). La monitorización entre pares lo registra (sección 9).
 
 ```mermaid title="Estados de un nodo"
 stateDiagram-v2
@@ -299,7 +304,7 @@ flowchart LR
 - **Entre nodos, por identidad.** Un nodo que quiera llegar a él pide al relay que lo conecte con su PeerId, que está vinculado a su AID (1.1.1); no interviene ningún dominio. Ese tráfico MUST ir cifrado de extremo a extremo a través del relay. El relay solo lo reenvía: no puede leerlo, porque va cifrado, ni alterarlo, porque todo va firmado.
 - **HTTPS, bajo el dominio del relay.** Un Relay Node MUST tener **dominio y certificado TLS propios**. Cada nodo al que atiende recibe una dirección bajo ese dominio, `https://<dominio del relay>/n/<AID del nodo>/`, con el AID tal cual, y el relay reenvía al nodo, por la conexión que el nodo mantiene abierta, toda petición a esa ruta (WebSocket incluido). Por ejemplo, `https://relay.example.org/n/<AID>/1.0/info`. El nodo publica en su ficha una dirección por relay (8.1).
 - **El TLS termina en el relay.** Es aceptable: lo que pasa por él en claro es público y va firmado (sección 1.1), y todo lo demás ya va cifrado de extremo a extremo, como los mensajes DIDComm y el canal entre una consola y su nodo de entidad ([interfaz, 10](../interface/index.md)).
-- **Varios relays.** Un nodo tras un relay SHOULD usar **dos relays elegidos al azar** del directorio de nodos, en redes distintas. Cuántos nodos atiende cada relay lo decide su operador según su capacidad y lo indica en su ficha (8.1). Si no, un relay que falla o que deja de reenviar sus latidos lo haría parecer caído.
+- **Varios relays.** Un nodo tras un relay SHOULD usar **dos relays elegidos al azar** del directorio de nodos, en redes distintas; si no, un relay que falla o que deja de reenviar sus latidos lo haría parecer caído. Cuántos nodos atiende cada relay lo decide su operador según su capacidad y lo indica en su ficha (8.1).
 - **Latidos.** Los latidos y las pruebas de almacenamiento los firma el propio nodo, así que el relay no puede falsificarlos; solo podría retenerlos, y para eso sirve usar varios.
 - **Custodia.** Un nodo tras un relay custodia igual que cualquier otro.
 - **Diversidad de custodios.** Para la diversidad por red (sección 4), los nodos que dependen de un mismo relay cuentan como **una misma red**: si ese relay cae, no deben caer a la vez varias copias de un dato.
@@ -353,21 +358,25 @@ Lo que una entidad usa a diario y no es una clave de gestor va en un único docu
 | Los nodos de entidad vinculados (6.4) | Configuración |
 | Las claves de uso diario de cada nodo: cifrado (6.4.1), emisión, registro y titular | Configuración |
 | Los mediadores, cada uno con el endpoint que firma (6.1) | Configuración |
+| El flujo de aprobación de las operaciones que no son eventos del KEL ([cliente, Aprobaciones](../client/index.md)) | Configuración |
 
-1. **Contenido.** Cada versión lleva el did:keri de la entidad, su número de versión, el momento (UTC) desde el que se aplica, los nodos vinculados (sus AID), las claves de uso diario de cada nodo con el uso de cada una (cifrado, emisión, registro o titular) y los mediadores.
-2. **Aprobación.** Cada versión se aprueba con el umbral M de N del KEL: los gestores firman, desde sus wallets, un evento del KEL que lleva el sello de esa versión ([protocolos, gestión de entidades](../protocols/index.md)). La primera versión va en el evento de inicio ([cliente, alta de una entidad](../client/index.md)).
+1. **Contenido.** Cada versión lleva el did:keri de la entidad, su número de versión, el momento (UTC) desde el que se aplica, los nodos vinculados (sus AID), las claves de uso diario de cada nodo con el uso de cada una (cifrado, emisión, registro o titular), los mediadores y el flujo de aprobación.
+2. **Aprobación.** Cada versión se aprueba con el umbral M de N del KEL: los gestores firman, desde sus wallets, un evento del KEL que lleva el sello de esa versión ([protocolos, gestión de entidades](../protocols/index.md)). El evento de inicio no lleva sello, porque la configuración contiene el did:keri de la entidad, que se deriva de ese evento: la primera versión se sella en el evento del KEL que sigue inmediatamente al de inicio, que el gestor fundador firma en la misma aprobación y que se publica junto con él ([cliente, alta de una entidad](../client/index.md)). Mientras ese evento no exista, la entidad no tiene configuración vigente y MUST NOT tratarse como operativa.
 3. **Dónde vive.** En la red, como cualquier otro dato, en los k custodios más cercanos a su hash (sección 4). Se encuentra por el hash del sello. La **versión vigente** es la del sello más reciente del KEL.
-4. **Cambios.** Vincular o desvincular un nodo, añadir o quitar una clave y sustituir un mediador se hacen con una versión nueva, que prepara el nodo de entidad y aprueban los gestores.
+4. **Cambios.** Vincular o desvincular un nodo, añadir o quitar una clave, sustituir un mediador y cambiar el flujo de aprobación se hacen con una versión nueva, que prepara el nodo de entidad y aprueban los gestores.
 5. **Un uso por clave.** Una firma de la entidad solo vale para el uso que la configuración da a su clave: una credencial firmada con la clave de registro, o un registro firmado con la de emisión, no son válidos.
 6. **Claves en el tiempo.** Una firma es válida si su clave estaba en la versión que se aplicaba cuando se firmó. Quitar una clave con una versión nueva impide firmar nada nuevo con ella, pero no invalida lo que ya firmó ([incidentes](incidents.md)).
-7. **DID document.** Quien resuelve un did:keri construye su DID document a partir del KEL, como dice el método did:keri, y de la versión vigente de la configuración:
+7. **DID document (perfil de resolución de Almena).** Quien resuelve un did:keri en Almena construye su DID document a partir del KEL, como dice el método did:keri, y de la versión vigente de la configuración. Es un **perfil** de la resolución de did:keri: un resolvedor did:keri genérico, que solo lee el KEL, da otro documento, sin estas claves ni servicios. Todo participante MUST resolver el did:keri de una entidad con este perfil.
 
-| En la configuración | En el DID document |
-|---|---|
-| Clave de cifrado de cada nodo vinculado | `keyAgreement` |
-| Claves de emisión y de registro | `assertionMethod` |
-| Clave de titular | `authentication` |
-| Mediadores | Servicios `DIDCommMessaging` |
+| En la configuración | En el DID document | `id` del método de verificación |
+|---|---|---|
+| Clave de cifrado de cada nodo vinculado | `keyAgreement` | `#enc-<AID del nodo>` |
+| Claves de emisión | `assertionMethod` | `#issuing-<n>` |
+| Claves de registro | `assertionMethod` | `#record-<n>` |
+| Claves de titular | `authentication` | `#holder-<n>` |
+| Mediadores | Servicios `DIDCommMessaging` | — |
+
+`<n>` es el número que la configuración da a cada clave al añadirla, empezando en 0 para cada uso; nunca cambia ni se reutiliza, así que un `kid` sigue apuntando a la misma clave en versiones posteriores (punto 6). El `id` dice el uso de cada clave, así que un verificador comprueba la regla del punto 5 solo con el DID document: el `kid` de una credencial MUST apuntar a un `#issuing-<n>`, y el de un registro a un `#record-<n>`.
 
 ```mermaid title="Cómo se construye el DID document de una entidad"
 flowchart LR
@@ -397,9 +406,10 @@ Aplica el criterio de [principios](principles.md) ("Cómo conviven F1 y F2"): lo
   - La **marca de tiempo** en UTC.
   - Un **compromiso** sobre los detalles de la operación: un hash con sal. Sin la sal, nadie puede saber a qué relación ni a qué persona se refiere.
   - El hash del registro anterior de la cadena (sección 1.2).
+  - `node`, el AID del nodo de entidad a cuya cadena pertenece, y `seq`, su posición en esa cadena, empezando en 0. Cada registro se publica también bajo el nombre de su posición (1.2), así que cualquiera puede pedir el registro de una posición con `GET /1.0/records/{did}/{node}/{seq}` ([interfaz, 6](../interface/index.md)).
 - **Duplicidad.** Los Archive Nodes, que guardan una copia completa de todo lo público, aplican a las cadenas de registros la misma detección de duplicidad que al KEL (1.2): dos registros distintos firmados por la entidad en la misma posición de una cadena la dejan en evidencia.
 - **Recibo para la persona.** En cada operación registrada, la persona recibe en su wallet el **registro completo, ya firmado** por la entidad, y la sal. Con él puede demostrar que la operación existió. La sal solo la revela a quien ella quiera, por ejemplo a un auditor.
-- **Publicación por cualquiera de las partes.** Si a las **24 h** el registro no está en la red, la wallet MUST publicarlo ella misma, a través de cualquier nodo con `POST /1.0/records` ([interfaz, 6](../interface/index.md)). La firma es de la entidad, así que es igual de válido, y no contiene nada de la persona. La red lo acepta como **registro tardío**, marcado con su hora de llegada (6.2.3), aunque falten registros anteriores. Si de momento lo rechaza porque la entidad ha agotado su cuota (`quota_exceeded`), la wallet lo intenta más tarde. Así una entidad no puede omitir un registro.
+- **Publicación por cualquiera de las partes.** Si a las **24 h** el registro no está en la red, quien recibió el recibo MUST publicarlo, a través de cualquier nodo con `POST /1.0/records`: la wallet de la persona o, cuando la otra parte es una entidad (por ejemplo, un comercio que canjea o renueva un token), su nodo de entidad ([interfaz, 6](../interface/index.md)). La firma es de la entidad que lo emitió, así que es igual de válido, y no contiene nada de la otra parte. La red lo acepta como **registro tardío**, marcado con su hora de llegada (6.2.3), aunque falten registros anteriores. Si de momento lo rechaza porque la entidad ha agotado su cuota (`quota_exceeded`), quien lo publica lo intenta más tarde. Así una entidad no puede omitir un registro.
 - **Granularidad.** Hay **una cadena por cada par entidad–nodo de entidad**. Así no se producen bifurcaciones cuando una entidad con varios nodos de entidad registra operaciones a la vez, y la cadena no agrupa las operaciones por relación.
 - **Datos personales.** Un registro no contiene datos personales ni identificadores pairwise en claro.
 
@@ -423,7 +433,7 @@ Aplica el criterio de [principios](principles.md) ("Cómo conviven F1 y F2"): lo
 1. **Registro** (público, un JWS firmado por la entidad con su clave de registro, 1.1 y 6.4.2): la entidad (did:keri) y el nodo de entidad que lleva la cadena; el número de orden en la cadena y el hash del registro anterior (su hash en la red, 1.1); el código de la operación y la hora en UTC; y el **compromiso**, un SHA-256 de la sal más los detalles de la operación. Los campos son `type`, `entity`, `node`, `seq`, `prev`, `op`, `time` y `commitment` ([ejemplo](../protocols/example-token.md)).
 2. **Detalles** (solo dentro del compromiso, nunca en claro): las dos partes de la relación, el hilo del mensaje y la referencia propia de cada operación (la posición en la lista de estado de una credencial, o la referencia de un token). Las partes son siempre las dos de la relación por la que viaja el mensaje de la operación, y el recibo va a la otra parte. En un token, la emisión y la revocación son entre la persona y el banco, y la renovación y el canje entre el comercio y el banco, así que el comercio nunca recibe el identificador de la persona.
 3. **Recibo** (solo para la otra parte): el registro (su JWS), la sal y los detalles. Con ellos se puede comprobar el compromiso.
-4. **Cálculo del compromiso:** `SHA-256(sal ‖ JCS(detalles))`. La sal son 32 bytes aleatorios, distintos en cada registro; JCS es la canonicalización JSON del RFC 8785; las dos `parties` se ordenan alfabéticamente. La sal y el compromiso se escriben en base64url sin relleno. Hay un vector de prueba en el [ejemplo de pago con token](../protocols/example-token.md).
+4. **Cálculo del compromiso:** `SHA-256(sal ‖ JCS(detalles))`. La sal son 32 bytes aleatorios, distintos en cada registro; JCS es la canonicalización JSON del RFC 8785; las dos `parties` se ordenan por punto de código Unicode, como hace JCS. La sal y el compromiso se escriben en base64url sin relleno. Hay un vector de prueba en el [ejemplo de pago con token](../protocols/example-token.md).
 5. **Registros técnicos:** `audit.anchored` lleva en claro el hash y el número de la última entrada de la auditoría interna; `record.voided` lleva en claro el número del registro que anula. Ninguno contiene datos personales.
 
 ```mermaid title="Cadena de registros de un nodo de entidad"
@@ -455,7 +465,7 @@ Ningún registro, de ninguna de las dos familias, se puede borrar antes de caduc
 2. **Solo añadir.** Las implementaciones MUST NOT ofrecer ninguna operación de borrado o modificación de registros. Un error se corrige con un registro nuevo que anula el anterior.
 3. **Copias fuera del control de la entidad.** Los registros de actividad viven en k custodios que asigna la red (sección 4), así que la entidad no puede pedir que se borren.
 4. **Anclaje de la auditoría privada.** El nodo de entidad publica en la red, **cada 24 h y además tras cada cambio en el KEL**, en la cadena de actividad, un **registro de anclaje** con el hash de la última entrada de la auditoría interna y su número de orden. Así el contenido sigue siendo privado, pero cualquier borrado o reescritura posterior se detecta al comparar con el anclaje.
-5. **Duplicidad.** Los custodios del KEL y los Archive Nodes detectan a una entidad que presente dos versiones distintas de su KEL o de una cadena, y guardan las dos como prueba (1.2 y 7.1).
+5. **Duplicidad.** Los custodios del KEL y los Archive Nodes detectan a una entidad que presente dos versiones distintas de su KEL o de una cadena, y guardan las dos como prueba (1.2 y 7.1). En una cadena, cualquier nodo la detecta pidiendo una posición: los custodios de esa posición devuelven cada registro distinto que tengan.
 6. **Recibos.** La persona guarda los registros firmados de sus operaciones y los publica si la entidad no lo hace (7.1). Si la entidad pone otro registro en esa misma posición de su cadena, hay dos registros firmados por ella en el mismo hueco: una duplicidad que los Archive Nodes detectan y que prueba el fraude.
 
 ### 7.4. Registros de actividad y RGPD (base pendiente de revisión experta)
@@ -486,15 +496,15 @@ Para quien no tiene la sal, un registro de actividad es anónimo. Pero la entida
 **Entrada abierta.** Cualquiera puede levantar un nodo. Nadie firma ni controla el directorio: la integridad de la red sale de sus reglas (periodo de entrada, vigilancia entre nodos, reloj, custodia en k nodos).
 
 1. **Ficha propia.** Cada nodo publica en la DHT una **ficha firmada** con su identidad KERI: su dirección y URL de lectura (una de cada por relay si está tras relays, 6.3), su funcionalidad complementaria si la tiene, su fecha de entrada y, solo como información, su implementación y versión. Nadie puede publicar ni cambiar la ficha de otro.
-2. **El directorio es la suma de las fichas.** Cualquier nodo las reúne y las sirve en `GET /1.0/nodes` ([interfaz, 6](../interface/index.md)). Quien las recibe verifica la firma de cada una.
-3. **Caducidad.** Una ficha caduca a las **24 h** y el nodo la renueva. Si no lo hace, desaparece sola del directorio.
-4. **Entrada.** Basta con arrancar y publicar la ficha. Durante el periodo de entrada (5.1) el nodo funciona, pero no es custodio ni mediador.
+2. **El directorio es la suma de las fichas.** Cada nodo MUST guardar una **copia local completa** del directorio, porque la necesita para calcular los custodios (sección 4). Cada ficha nueva o renovada, cada retirada y cada evidencia se publica en la DHT y además se **difunde** por el tema de gossipsub de libp2p `/almena/nodes/1.0.0`. Un nodo que arranca descarga el directorio de varios vecinos y después sigue el tema; cada 24 h lo compara con sus vecinos para recuperar lo que se perdió. Quien recibe una ficha verifica su firma antes de guardarla o reenviarla. Cualquier nodo sirve su copia en `GET /1.0/nodes` ([interfaz, 6](../interface/index.md)).
+3. **Vigencia.** Una ficha está **vigente** durante **24 h** desde su publicación, y el nodo la renueva antes. Si no lo hace, deja de contar en el directorio por sí sola (punto 6). La vigencia no es lo mismo que la retención: la red guarda la última versión de cada ficha, aunque ya no esté vigente, según la caducidad de su tipo ([registros, 6](registries.md)).
+4. **Entrada.** Basta con arrancar y publicar la ficha. Durante el periodo de entrada (5.1) el nodo funciona, pero no es custodio ni mediador, salvo en una red pequeña (sección 4).
 5. **Baja voluntaria.** El nodo publica una **ficha de baja** firmada.
 6. **Inactividad.** Un nodo que no renueva su ficha en 24 h (punto 3) está **inactivo** para todos y no se usa para asignar mediadores ni custodios. Si vuelve, se reincorpora sin repetir el periodo de entrada.
 7. **Comprobar lo que declara.** Si un nodo declara una funcionalidad y no responde como tal, quien lo observa lo anota y deja de elegirlo para esa funcionalidad. La falta de respuesta no es una evidencia para otros (punto 8).
 8. **Exclusión temporal.** Solo cuentan las evidencias que cualquiera puede comprobar: una respuesta falsa a un reto de almacenamiento, o dos mensajes firmados por el nodo que se contradicen ([nodo, 6.6](../node/index.md)). Las evidencias se sirven con la ficha del nodo, así que todos ven lo mismo. Un nodo con evidencias repetidas queda excluido de custodia y mediación durante un periodo que crece con cada reincidencia, sin que ninguna autoridad tenga que expulsarlo.
 
-**Contenido de la ficha.** Además de lo que indica el punto 1, la ficha lleva el PeerId del nodo, así que es la asociación firmada entre su AID y su PeerId (1.1.1); el disco y la subida que aporta, al menos los mínimos (5.1); las versiones del protocolo que habla el nodo; en un Mediator Node, su URL DIDComm y su clave de cifrado; y en un Relay Node, cuántos nodos acepta. Es un JWS firmado por el nodo, con un `version` creciente (1.2).
+**Contenido de la ficha.** Además de lo que indica el punto 1, la ficha lleva el PeerId del nodo y `peer_sig`, la firma de la clave del PeerId (ECDSA P-256) sobre el AID, así que es la asociación de firma cruzada entre su AID y su PeerId (1.1.1); un custodio MUST rechazar una ficha cuya `peer_sig` no sea válida; el disco y la subida que aporta, al menos los mínimos (5.1); las versiones del protocolo que habla el nodo; su clave de gestión ([interfaz, 10.1](../interface/index.md)); en un Mediator Node, su URL DIDComm, su clave de cifrado y la dificultad de la prueba de trabajo para abrir un buzón (sección 10); y en un Relay Node, cuántos nodos acepta. Es un JWS firmado por el nodo, con un `version` creciente (1.2).
 
 Referencias del patrón: las *DNS seeds* de Bitcoin y la lista de gateways públicos de IPFS.
 
@@ -518,6 +528,9 @@ La red se construye con los recursos que aportan sus **operadores de nodos**, de
 ## 10. Límites contra el abuso
 
 - **Cuotas por entidad y día:** publicaciones y espacio en la red, para frenar abusos y no para cobrar. Los valores se fijarán con las pruebas de rendimiento. Al superar la cuota, la red rechaza con un error claro (`quota_exceeded`) y la entidad puede volver a intentarlo al día siguiente, sin coste.
+- **Cuota por antigüedad.** Durante sus primeros **30 días**, contados desde su evento de incepción, una entidad tiene el **10 %** de la cuota. Una entidad con credencial de Almena Trust tiene la cuota completa desde el principio. Así, crear muchas entidades no multiplica la cuota.
+- **Prueba de trabajo.** Un mediador MUST pedir una prueba de trabajo para abrir un buzón, y MAY pedirla por cada mensaje que recibe para un buzón cuando está bajo carga. El mediador da un `challenge` aleatorio (al menos 16 bytes) y una dificultad `d`; el remitente busca un `nonce` tal que SHA-256(`challenge` ‖ `nonce`) empiece por al menos `d` bits a cero, y devuelve ambos en un campo `pow`. Cada reto vale una sola vez y durante unos minutos. El mediador publica en su ficha la dificultad para abrir un buzón (8.1), y cuando pide una prueba para un mensaje responde `pow_required` con el reto y la dificultad ([interfaz, 9](../interface/index.md)). La dificultad SHOULD costar a un móvil bastante menos de un segundo.
+- **Topes por buzón y por dirección.** Un mediador MUST fijar un tamaño y un número máximos de mensajes pendientes por buzón, y al alcanzarlos rechaza los nuevos con `mailbox_full` hasta que el titular los recoja. SHOULD además limitar, por dirección de red, cuántos buzones se abren y cuántos mensajes se envían.
 - **Tope por nodo.** Limita a cuántas personas y entidades presta servicio de mediador un mismo nodo. Como los mediadores se asignan al azar y SHOULD estar en redes distintas (6.1), ninguna parte depende de un solo operador.
 
 **Futuro (fuera de la v2026-12-beta).** Un **mercado de recursos** en el que los operadores ofrezcan servicios de sus nodos con ofertas firmadas, las entidades los contraten con un acuerdo de servicio y la vigilancia entre nodos compruebe su cumplimiento.
@@ -526,9 +539,4 @@ La red se construye con los recursos que aportan sus **operadores de nodos**, de
 
 Estos puntos de la persistencia quedan abiertos para una versión posterior:
 
-1. **Encontrar una cadena de registros.** Para detectar dos registros en la misma posición de una cadena (7.3) hay que buscarlos por entidad, nodo y número de secuencia, pero la única ruta, `GET /1.0/records/{did}/{hash}`, exige conocer ya el hash.
-2. **Nodos que llegan más cerca.** La re-replicación cubre a un custodio que deja de emitir latidos (sección 4), pero no a un nodo elegible nuevo que está más cerca del dato que un custodio actual: no se dice quién le copia el dato.
-3. **Arranque de una red nueva.** Con un periodo de entrada de 7 días (5.1), una red recién creada no tiene custodios ni mediadores durante su primera semana.
-4. **Spam.** La cuota es por entidad (sección 10), pero crear una entidad es libre, y no hay límite para abrir buzones ni para llenar de mensajes el buzón de una entidad.
-5. **Dependencia de los Archive Nodes.** Solo un Archive Node resuelve una búsqueda en el directorio de entidades, y servir `GET /1.0/nodes` exige reunir todas las fichas de nodo, algo que una DHT no hace por sí sola.
-6. **Datos personales de los operadores de nodos.** La ficha de un nodo lleva la dirección de red de su operador, que puede ser una persona, y ni las fichas de nodo ni las evidencias de incumplimiento caducan ([registros, 6](registries.md)).
+1. **Datos personales de los operadores de nodos** (pendiente de revisión legal, como la base de 7.4). La ficha de un nodo lleva la dirección de red de su operador, que puede ser una persona, y ni las fichas de nodo ni las evidencias de incumplimiento caducan ([registros, 6](registries.md)).

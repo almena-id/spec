@@ -65,7 +65,7 @@ Documents carry no header of their own: their status and version are those of th
 
 ## 6. Dates, times and protocol language
 
-- Every timestamp in a message, record or example MUST follow [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) in UTC with the `Z` suffix, for example `2026-11-27T12:39:38Z`. No time offsets or local times are used. The exception is the fields defined by an external standard, which keep its format: `created_time` and `expires_time` of DIDComm and `iat`, `exp` and `nbf` of JWT are seconds since 1970 UTC, as is the `exp` parameter of the deep links ([registries, 7](framework/registries.md)).
+- Every timestamp in a message, record or example MUST follow [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) in UTC with the `Z` suffix, for example `2026-11-27T12:39:38Z`. No time offsets or local times are used. The exception is the fields defined by an external standard, which keep its format: `created_time` and `expires_time` of DIDComm and `iat`, `exp` and `nbf` of JWT are seconds since 1970 UTC, as are the `exp` parameter of the deep links ([registries, 7](framework/registries.md)) and the `created_time` of the messages between nodes, whose header deliberately copies DIDComm's ([node, 6](node/index.md)).
 - All **code** (field names, message types, credential types, error codes, statuses) is in **English**. Data **values** (for example, a person's name) are never translated. Translation is the exclusive responsibility of each application's presentation layer and is not specified in the protocols.
 - When a specification needs to refer to a language, it uses [BCP 47](https://www.rfc-editor.org/info/bcp47) tags (for example `en`, `es`, `pt-BR`).
 

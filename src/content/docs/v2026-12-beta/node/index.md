@@ -24,7 +24,7 @@ A conformant node:
 
 1. On its first start, the node MUST generate its key and its identity: a **transferable KERI AID** ([network, 6.2](../framework/network.md)).
 2. It MUST keep that identity between starts and MAY rotate its key without changing identifier.
-3. Its network identifier (*PeerId*) MUST be bound to its AID with a signed association ([network, 1.1.1](../framework/network.md)).
+3. Its network identifier (*PeerId*) MUST be bound to its AID with a signed association, which it publishes in its entry (2.3). The PeerId is its position in the DHT: if it changes, the entry period starts again ([network, 1.1.1 and 6.2](../framework/network.md)).
 4. **Recovery with the same identity files** ([network, 6.2.1](../framework/network.md)): before operating, the node MUST check with several nodes that the last heartbeat of that identity is older than **T** (5.1). If it is active, it MUST NOT start. If a node sees more recent heartbeats signed with its own identity, it MUST stop. After a recovery it SHOULD rotate the key.
 
 ### 2.2. Clock
@@ -32,42 +32,56 @@ A conformant node:
 1. The node MUST synchronize its clock with **NTS** against at least **3 independent sources**, with the goal of being within **100 ms** of real time ([network, 6.2.3](../framework/network.md)).
 2. It MUST compute its drift with respect to the **median of at least 5 neighbours**, from the signed time of their heartbeats.
 3. If it drifts more than **1 s** from that median, it MUST stop writing records and keeping custody until it is back within the margin for several consecutive heartbeats.
-4. It MUST reject a record whose time differs by more than 1 s from its own.
+4. It MUST treat the time of each new record as [network, 6.2.3](../framework/network.md) says: within the margin, a normal record; earlier, a **late record**, accepted even if previous records are missing and marked as late in the acknowledgement; later, rejected. Copies from other custodians are not checked again.
 
 ### 2.3. Heartbeats and entry
 
 1. An active node MUST emit a signed **heartbeat** with an increasing counter and its time **every minute** (6.1).
-2. It MUST publish its signed **entry** in the DHT (address, read URL, complementary function if it has one, entry date, and implementation and version for information only) and renew it before it expires after **24 h** ([network, 8.1](../framework/network.md)).
+2. It MUST publish its signed **entry** in the DHT (PeerId; disk and upload it contributes; address and read URL, one of each per relay if it is behind relays; complementary function if it has one and, for a Mediator Node, its DIDComm URL and its encryption key; entry date; and implementation and version for information only) and renew it before it expires after **24 h** ([network, 8.1](../framework/network.md)).
 3. To leave, it SHOULD publish a signed **withdrawal entry**.
-4. During the **entry period** (7 days) it works, but it is neither a custodian nor a mediator.
+4. During the **entry period** (7 days, counted from its custodians' acknowledgements, [network, 6.2.2](../framework/network.md)) it works, but it is neither a custodian nor a mediator.
 
 ### 2.4. DHT and queries
 
-1. The node MUST take part in the DHT. **libp2p** with **Kademlia** is recommended (SHOULD) ([network, 1.1.1](../framework/network.md)).
+1. The node MUST take part in the DHT with **libp2p** and **Kademlia**, under the protocol identifier `/almena/kad/1.0.0` ([network, 1.1.1](../framework/network.md), [registries, 2](../framework/registries.md)). It locates each piece of data by its hash or, if it changes, by its name ([network, 1.2](../framework/network.md)).
 2. It MUST answer any network query: if it does not have the data, it locates it, fetches it and serves it. It MAY keep it in cache for at most **24 h**.
 3. It MUST verify by hash and signature everything it receives, whether from a custodian, a cache or a wallet, and MUST reject whatever is not valid ([conformance, layer 1](../framework/conformance.md)).
 
 ### 2.5. Public read access (gateway)
 
-1. The node MUST offer the **read routes** of the [interface, 6](../interface/index.md), including `GET /1.0/info` ([interface, 8](../interface/index.md)), directly or through a Relay Node.
+1. The node MUST offer the **read routes** of the [interface, 6](../interface/index.md), including `GET /1.0/info` ([interface, 8](../interface/index.md)), and its only write route, `POST /1.0/records`, for publishing an activity record, directly or, if it is behind relays, at the address each relay gives it ([network, 6.3](../framework/network.md)).
 2. A directly exposed node SHOULD use its own domain and TLS certificate.
 3. A search in the entity directory is resolved by an Archive Node; other nodes MUST forward it.
 4. Entities' internal audit logs and mailboxes MUST NOT have a public route.
 
 ### 2.6. Custody
 
-1. The node MUST accept the custody the network assigns to it: it is a custodian of a piece of data if it is among the **k** eligible nodes closest to its hash, skipping those in the same network or behind the same relay and the entity nodes of the entity itself ([network, 4](../framework/network.md)).
-2. It MUST contribute the v2026-12-beta **minimums**: 10 GB of disk, 2 Mbps upload and 95 % availability ([network, 5.1](../framework/network.md)).
+1. The node MUST accept the custody the network assigns to it: it is a custodian of a piece of data if it is among the **k** eligible nodes closest to its hash (for data that changes, to its name, such as the AID of a KEL, [network, 1.2](../framework/network.md)), skipping those in the same network or behind the same relay and the entity nodes of the entity itself. It computes eligibility only with public, signed data, like every node ([network, 4](../framework/network.md)).
+2. It MUST contribute the v2026-12-beta **minimums**: 10 GB of disk, 2 Mbps upload and 95 % availability ([network, 5.1](../framework/network.md)), and declare in its entry the disk and upload it contributes (2.3).
 3. If one of the k custodians of a piece of data has had **no heartbeats for 1 hour** and this node is the next closest, it MUST copy the data from the others (**re-replication**).
 4. It MUST answer **storage challenges** (6.5).
-5. Before storing an activity record it MUST check its signature with the current keys of the entity's KEL, the continuity of its hash chain, its time (2.2) and the entity's quota (2.8). If anything fails, it MUST reject it.
-6. It MUST NOT offer any operation to delete or modify records ([network, 7.3](../framework/network.md)).
+5. Before storing a new activity record it MUST check its signature with the record key that the entity configuration gave when it was signed (not only the current one, [network, 6.4.2](../framework/network.md)), the continuity of its hash chain (a late record is accepted even if the previous one is missing, 2.2), its time (2.2) and the entity's quota (2.8). If anything fails, it MUST reject it.
+6. For each KEL in its custody it MUST apply KERI's **first-seen** rule: keep the first version it sees of each event and not replace it, except with a recovery rotation as KERI allows. If another version signed by the entity arrives for the same position, it MUST keep it too as proof of **duplicity** and serve it with the KEL ([network, 1.2](../framework/network.md)).
+7. It MUST NOT offer any operation to delete or modify records ([network, 7.3](../framework/network.md)). The only data it deletes is expired data, which it MUST NOT store, replicate or serve ([network, 1.1.1](../framework/network.md)).
+8. **Validation by type.** Before storing a piece of data it MUST check, besides its hash or its name, what its type requires, according to this table ([registries, 6](../framework/registries.md)). If anything fails, it MUST reject it (6.4).
+
+| Type | Signed by | It also checks |
+|---|---|---|
+| KEL | The entity's managers | The KERI rules and first-seen (item 6). |
+| `entity-config` | Sealed in the KEL with M of N | That its hash is the one in the seal ([network, 6.4.2](../framework/network.md)). |
+| `directory-entry`, `form`, `vct-metadata`, `status-list`, `incident` | The entity's issuing key, the one its configuration gave when it was signed | In data located by name, that the name matches whoever signs and that the `version` (in `status-list`, the `iat`) is higher than the one it keeps ([network, 1.2](../framework/network.md)). |
+| `record` | The entity's record key | Item 5. |
+| `trust-credential` | Almena Trust | That its subject is the entity in the name. |
+| `node-entry` | The node's AID | That the name is that AID and that the `version` is higher than the one it keeps. |
+| `evidence` | The node that generates it | That the signed messages it carries prove what it says (6.6). |
+
+9. **Age and evidence of a node.** For each node entry in its custody, it MUST keep its acknowledgement of the first version it received with that PeerId and the evidence about that node (6.6), and serve them with the entry ([network, 6.2.2 and 8.1](../framework/network.md)).
 
 ### 2.7. Monitoring between nodes
 
-1. The node MUST monitor its neighbours for clock, availability, custody and declared function, and generate **signed evidence** when it detects non-compliance ([conformance, layer 3](../framework/conformance.md)).
-2. It MUST apply the same consequence rule as everyone else: note it, and on repetition exclude from custody and mediation for a growing time ([conformance, 3](../framework/conformance.md)).
-3. Where it has a choice (mediators, relays, gateways), it SHOULD prefer nodes with a conformance credential, but MUST NOT reject those without one. Custodians are always the k closest.
+1. The node MUST monitor its neighbours for clock, availability, custody and declared function. It MUST generate **signed evidence** only when it has proof that anyone can check (6.6); what it only observes itself affects only its own choices and, if a custodian does not answer, makes it keep its own copy ([conformance, layer 3](../framework/conformance.md)).
+2. It MUST apply the same consequence rule as everyone else to that evidence: note it, and on repetition exclude from custody and mediation for a growing time ([conformance, 3](../framework/conformance.md)).
+3. Where it has a choice (relays, gateways), it SHOULD prefer nodes whose entry declares an implementation with a conformance credential, but MUST NOT reject the others ([conformance, 3](../framework/conformance.md)). Mediators are assigned at random and custodians are always the k closest.
 
 ### 2.8. Limits
 
@@ -86,8 +100,9 @@ A conformant node:
 
 ### 3.2. Archive Node
 
-1. It keeps a **full copy** of everything public on the network and builds the search index over it ([network, 6](../framework/network.md)).
+1. It keeps a **full copy** of everything public on the network that has not expired and builds the search index over it ([network, 6](../framework/network.md)).
 2. It MUST NOT store mailboxes or anything private.
+3. It MUST act as a **watcher**: it applies the first-seen rule of 2.6 to the KELs it keeps and, if it finds two different versions signed by the entity of the same KEL event or of the same position in a record chain, it keeps both as proof of **duplicity** and serves them ([network, 7.3](../framework/network.md)).
 
 ### 3.3. Push Node
 
@@ -95,21 +110,22 @@ A conformant node:
 
 ### 3.4. Relay Node
 
-1. It forwards the traffic of nodes that cannot be exposed, without being able to read it: the traffic MUST be end-to-end encrypted ([network, 6.3](../framework/network.md)).
-2. It states in its entry how many nodes it can serve.
-3. A node that depends on relays SHOULD use **two**, chosen at random and in different networks.
+1. It forwards the traffic between the nodes that cannot be exposed and their peers, without being able to read it: that traffic MUST be end-to-end encrypted ([network, 6.3](../framework/network.md)).
+2. It MUST have its own domain and TLS certificate, and forward to each node it serves, through the connection that node keeps open, the requests to `https://<its domain>/n/<node AID>/`.
+3. It states in its entry how many nodes it can serve.
+4. A node that depends on relays SHOULD use **two**, chosen at random and in different networks, and publishes in its entry the address that each one gives it ([network, 8.1](../framework/network.md)).
 
 ## 4. Entity node
 
-An additional role of a node, authorized by the entity with M of N in its KEL and revocable. Every entity has at least one ([network, 6.4](../framework/network.md)).
+An additional role of a node, authorized by the entity with M of N in its configuration ([network, 6.4.2](../framework/network.md)) and revocable. Every entity has at least one ([network, 6.4](../framework/network.md)).
 
 1. It collects the entity's messages from its mailboxes, decrypts them and stores them in the **entity store**, which it may be itself or which it accesses. It is the only way into that store. None of it goes to the network.
 2. It MUST keep the entity's keys and data separate from those it uses on the network.
-3. It generates and keeps the entity's **encryption, issuing and record** keys, and the key with which it acts as a holder, in **protected key storage** (a hardware security module or equivalent). The encryption key is a hybrid pair (P-256 and ML-KEM-768); the signing keys SHOULD be composite ML-DSA-65 + ES256 ([cryptography](../cryptography/index.md)). It MUST NOT keep the managers' rotation keys ([key inventory](../cryptography/keys.md)).
+3. It generates and keeps the entity's **encryption, issuing and record** keys, and the key with which it acts as a holder, in **protected key storage** (a hardware security module or equivalent). The encryption key is a hybrid key ML-KEM-768 + P-256; the signing keys SHOULD be composite ML-DSA-65 + ES256 ([cryptography](../cryptography/index.md)). It MUST NOT keep the managers' rotation keys ([key inventory](../cryptography/keys.md)).
 4. It writes the entity's activity records and its **internal audit log**, and publishes the audit log **anchor** every 24 h and after each change in the KEL ([network, 7](../framework/network.md)).
 5. It stores the entity's credentials when the entity acts as a holder ([protocols](../protocols/index.md)).
 6. It offers the **management interface** to the entity console: it checks the console sign-in, opens sessions, prepares operations, asks the managers for their approvals and executes the operation when the threshold is reached ([interface, 10](../interface/index.md)).
-7. It only accepts being bound to an entity with its operator's consent.
+7. It only accepts being bound to an entity with its operator's consent, given with a one-time **binding code** that it generates for its operator ([interface, 10](../interface/index.md)), and it MUST NOT be bound to more than one entity ([network, 6.4](../framework/network.md)).
 8. **Several entity nodes** ([network, 6.4.1](../framework/network.md)): each one has its own encryption key; a message is not deleted from the mailbox until it is in the entity store; how they coordinate among themselves is up to the implementation, over an end-to-end encrypted channel separate from the network.
 9. The network neither rewards nor penalizes a node for being an entity node.
 
@@ -121,11 +137,32 @@ The v2026-12-beta values are in [network, 5.1](../framework/network.md). They ar
 
 Messages that nodes exchange. All of them are signed with the key of the node that emits them.
 
-**Format.** Each message is **JSON signed as JWS**, like credentials and DIDComm, and travels over **libp2p** with a request–response protocol for each message type (6.1 to 6.7). If the performance tests call for it, it MAY later move to CBOR without changing the content.
+**Format.** Each message is **JSON signed as JWS**, like credentials and DIDComm, and travels over **libp2p** with a request–response protocol for each message type (6.1 to 6.6), whose identifier is `/almena/node/1.0/<message>` ([registries, 2](../framework/registries.md)). If the performance tests call for it, it MAY later move to CBOR without changing the content.
 
-**Encryption.** The channel between nodes SHOULD use a hybrid key agreement (ML-KEM-768 with X25519 or P-256). The channel between nodes of the same entity (6.7) carries private data, so it MUST be hybrid ([cryptography](../cryptography/index.md)).
+**Encryption.** The channel between nodes SHOULD use a hybrid key agreement (ML-KEM-768 with X25519 or P-256). The channel between nodes of the same entity (6.7) carries private data, so it MUST be hybrid, with ML-KEM-768 and P-256 ([cryptography, 3](../cryptography/index.md)).
 
-**Common header.** Every message carries its type, version, the AID of the emitting node, a unique identifier and the time.
+**Common header.** Every message is a JWS whose payload carries these fields:
+
+| Field | Content |
+|---|---|
+| `type` | `urn:almena:msg:node:1.0:<message>` ([registries, 2](../framework/registries.md)). It includes the version. |
+| `id` | Unique identifier of the message. |
+| `from` | AID of the emitting node, whose key signs the JWS. |
+| `created_time` | Time of emission, in seconds since 1970 UTC. |
+| `body` | The fields of each message, in the following table. |
+
+| Message | Fields of `body` |
+|---|---|
+| `heartbeat` (6.1) | `counter` and `time` (UTC, with milliseconds, for clock monitoring). |
+| `entry` (6.2) | `entry`: the node's entry or its withdrawal, as published ([network, 8.1](../framework/network.md)). |
+| `get` (6.3) | `key`: the hash or the name of the data. |
+| `data` (6.3) | `key`, `data` (the data as published) and `acks` (the custodians' acknowledgements, 6.4). |
+| `publish` (6.4) | `key` and `data`. |
+| `publish-ack` (6.4) | `key` and, for a record that arrives after the margin, `late`. The custodian is `from`. |
+| `publish-reject` (6.4) | `key` and `reason` (an error code, [interface, 9](../interface/index.md)). |
+| `challenge` (6.5) | `key` (the hash or name of the data, as in custody) and `nonce` (32 random bytes, in base64url). |
+| `challenge-response` (6.5) | `key`, `nonce`, `hash` (the hash of the version of the data it keeps) and `proof`: the SHA-256 of the nonce followed by the bytes of that version, in base64url. |
+| `evidence` (6.6) | `node` (AID of the node concerned), `kind` (`custody` or `duplicity`) and `proof` (the signed messages). |
 
 ### 6.1. Heartbeat
 
@@ -137,15 +174,15 @@ The node directory entry (2.3) and the withdrawal entry. They are published in t
 
 ### 6.3. Query and retrieval
 
-Locating a piece of data in the DHT by its hash and fetching it from a custodian or a cache.
+Locating a piece of data in the DHT by its hash or its name ([network, 1.2](../framework/network.md)) and fetching it from a custodian or a cache.
 
 ### 6.4. Publication and custody
 
-Delivery of a piece of data to its k custodians. Each custodian validates it (2.6) and responds with a **signed acknowledgement** or a rejection with its reason. The delivery carries the hash of the data and the data itself; the acknowledgement carries the custodian's AID, the hash and the time.
+Delivery of a piece of data to its k custodians. Each custodian validates it (2.6) and responds with a **signed acknowledgement** or a rejection with its reason. The delivery carries the hash of the data and the data itself; the acknowledgement carries the custodian's AID, the hash, the time and, for an activity record that arrives after the margin, the **late** mark (2.2). The custodian keeps its acknowledgement with the data and returns it whenever it serves the data; in re-replication, the acknowledgements travel with the copy.
 
 ### 6.5. Storage challenge
 
-Once a day, a randomly chosen neighbour asks each custodian for a **random chunk** of a piece of data with its **Merkle tree** path. If it responds correctly, a signed acknowledgement is left; if it fails, the neighbour generates evidence and the data is re-replicated ([network, 9](../framework/network.md)). The challenge carries the hash of the data and which chunk is requested; the response carries the chunk and its Merkle path.
+Once a day, a randomly chosen neighbour sends each custodian a random **nonce** for a piece of data in its custody. The custodian answers with the **SHA-256 of the nonce followed by the data**, which it can only compute if it keeps the whole piece of data. The neighbour gets the data by its hash from another custodian or a cache and computes the same value. If it matches, a signed acknowledgement is left. If it does not, the neighbour generates evidence (6.6), which anyone who has the data can check, and the data is re-replicated. If it does not respond, it is not proof for others: the neighbour keeps its own copy of the data ([network, 9](../framework/network.md)). For data that changes, the response states which version it used (its hash).
 
 ```mermaid title="Storage challenge and re-replication"
 sequenceDiagram
@@ -154,22 +191,25 @@ sequenceDiagram
     participant C as Custodian
     participant N as Next closest node
     Note over V,C: Once a day
-    V->>C: Challenge: data hash + random chunk
+    V->>C: Challenge: data + random nonce
     alt Correct answer
-        C->>V: Chunk + Merkle path
-        V->>V: Checks it against the hash
+        C->>V: SHA-256(nonce + data)
+        V->>V: Computes it with the data obtained from another custodian
         V-->>C: Signed acknowledgement
-    else Wrong answer or no answer
+    else Wrong answer
         V->>V: Generates signed evidence (6.6)
         V->>N: Evidence
         N->>N: Copies the data from the other custodians
+    else No answer
+        V->>V: Notes it (it is not proof for others)
+        V->>V: Keeps its own copy of the data
     end
     Note over C,N: Also if a custodian emits no heartbeats for 1 h
 ```
 
 ### 6.6. Misbehaviour evidence
 
-Signed evidence about a specific node (clock, availability, custody or declared function), checkable by anyone. It carries the AID of the node concerned, the type of misbehaviour and the signed messages that prove it.
+Proof about a specific node that anyone can check. There are two kinds: `custody`, a wrong signed response to a storage challenge (6.5), and `duplicity`, two signed messages from the node that contradict each other (for example, two different entries with the same `version`, or two heartbeats with the same counter). It carries the AID of the node concerned, the kind and the signed messages that prove it. It is published to the custodians of that node's entry, which serve it with the entry ([network, 8.1](../framework/network.md)). A lack of response is not evidence (2.7).
 
 ### 6.7. Between nodes of the same entity
 
@@ -179,9 +219,9 @@ Their content is up to the implementation (section 4). They go through an end-to
 
 - **What a custodian sees:** only public information, signed and without personal data. It can withhold it but not forge it; this is mitigated by the k copies, caches and Archive Nodes.
 - **What a mediator sees:** encrypted messages, and when and how much each mailbox is used and from which IP address ([interface, 11](../interface/index.md)). That is why a person spreads their relationships among their 3 mediators.
-- **What a relay sees:** whom the node communicates with and how much traffic it moves, never the content.
+- **What a relay sees:** whom the node communicates with and how much traffic it moves, and what is read through it, which is public. Never the content of the end-to-end encrypted traffic ([network, 6.3](../framework/network.md)).
 - **Entity node:** it is the only one that has decrypted data, and only of its entity. Its security is the entity's responsibility (P10).
-- **Multiple identities:** they are curbed with the entry period, proven resources and network diversity ([network, 6.2.2](../framework/network.md)).
+- **Multiple identities:** they are curbed with the entry period, proven custody and network diversity ([network, 6.2.2](../framework/network.md)).
 
 ## 8. Open questions
 

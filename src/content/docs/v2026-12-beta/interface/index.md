@@ -43,7 +43,7 @@ Normally **the holder starts the relationship**, because it needs a credential t
 5. **Create the relationship.** The wallet MUST derive the **did:peer:4 for this entity** from the seed and the entity's did:keri ([cryptography, 5](../cryptography/index.md)), and request its mailbox from its own mediators with Coordinate Mediation 3.0. The did:peer:4 document contains only keys; the mailbox is sent in the first message and updated with `mailbox-change` ([protocols](../protocols/index.md)).
 6. **Send the request**, encrypted for the entity and citing the exact version of the form.
 
-When it is the entity that takes the first step, it uses an out-of-band invitation (OOBI) carrying its did:keri; from there the process continues in the same way from step 2. At a counter it is the other way round: the person shows a QR code and the entity writes first ([protocols](../protocols/index.md)).
+When it is the entity that takes the first step, it uses an `almena://invite` link carrying its did:keri ([registries, 7](../framework/registries.md)); from there the process continues in the same way from step 2. At a counter it is the other way round: the person shows a QR code and the entity writes first ([protocols](../protocols/index.md)).
 
 ## 4. Collecting messages
 
@@ -85,20 +85,24 @@ sequenceDiagram
 - The wallet MAY query the network's information (entity DID documents, attestations, records) from **any gateway**.
 - The wallet MUST ship with a **bootstrap list** with gateways from several operators, SHOULD update it from the node directory and SHOULD spread its queries and switch gateway if one fails (see [network, 8](../framework/network.md)).
 - The query is **REST over HTTPS** in the style of HTTP DID resolution (DIF DID Resolution), for example `GET /1.0/identifiers/{did}`.
+- **Base URL.** The routes hang from the read URL that each node declares in the node directory ([network, 8.1](../framework/network.md)). For a node behind a Relay Node, it is the address the relay gives it, for example `https://relay.example.org/n/<AID>/1.0/identifiers/{did}` ([network, 6.3](../framework/network.md)).
 - **Routes.** Every node MUST offer these read-only routes:
 
 | Route | Returns |
 |---|---|
-| `GET /1.0/identifiers/{did}` | An entity's DID document, with its KEL. |
+| `GET /1.0/identifiers/{did}` | An entity's DID document, with the KEL and the current configuration it is built from and, if there is any, the proof of duplicity ([network, 1.2 and 6.4.2](../framework/network.md)). |
 | `GET /1.0/directory?q=…` | Search results in the entity directory. An Archive Node resolves it; other nodes forward it. |
 | `GET /1.0/directory/{did}` | An entity's entry in the directory. |
 | `GET /1.0/trust/{did}` | Almena Trust's credentials about that entity. |
-| `GET /1.0/forms/{did}/{formId}/{version}` | A specific form. |
-| `GET /1.0/status/{listId}` | A revocation list (*Token Status List*). |
-| `GET /1.0/records/{did}/{hash}` | An activity record. |
+| `GET /1.0/forms/{hash}` | A form version, by its network hash ([network, 1.1](../framework/network.md)). |
+| `GET /1.0/status/{AID}/{number}` | An issuer's revocation list (*Token Status List*), its most recent version ([network, 1.2](../framework/network.md)). |
+| `GET /1.0/vct/{vct}` | The metadata of a credential type, its most recent version. |
+| `GET /1.0/records/{did}/{hash}` | An activity record, with its custodians' acknowledgements (which show whether it arrived late). |
 | `GET /1.0/info` | The versions the node supports and its complementary function (section 8). |
-| `GET /1.0/nodes` | The node directory, including Mediator Nodes for random assignment. |
+| `GET /1.0/nodes` | The node directory, including Mediator Nodes for random assignment. Each entry comes with its custodians' first acknowledgements and the evidence about that node ([network, 6.2.2 and 8.1](../framework/network.md)). |
 
+- **From a reference to a route.** Credentials and links cite network data by its hash or its name ([network, 1.2](../framework/network.md)), and the wallet turns them into a route: the hash of a form goes to `forms/{hash}`; the `status.uri` of a credential, `urn:almena:data:status-list:1:<AID>:<number>`, goes to `status/{AID}/{number}`; and a `vct` goes to `vct/{vct}`, URL-encoded.
+- **Publishing a record.** As the only exception to read-only access, every node MUST accept `POST /1.0/records` with an activity record signed by an entity, deliver it to its custodians and return their acknowledgements or the rejection with its reason. The wallet uses it to publish a receipt that the entity did not publish ([network, 7.1](../framework/network.md)).
 - Entities' internal audit logs and mailboxes have **no** public route.
 - The wallet MUST verify what it receives, by hash and signature (see [network, 1.1](../framework/network.md)). It does not trust the node that answers.
 
@@ -107,7 +111,7 @@ sequenceDiagram
 A wallet on a mobile phone is not always connected. Waking it up requires an operating system notice. That external dependency is **accepted** (see [vision, 2.9](../framework/vision.md)), limited to waking the wallet up.
 
 - The notice is sent by the **wallet's push service**, run by **whoever publishes that wallet** with an Almena Push Node ([network, 6](../framework/network.md)).
-- When requesting the mailbox, the wallet MAY declare a **push URL**. It is RECOMMENDED (SHOULD) that it be an **opaque URL, unique to each relationship**, in the style of Web Push ([RFC 8030](https://www.rfc-editor.org/rfc/rfc8030)), which already identifies the destination without revealing anything else.
+- When requesting the mailbox, the wallet MAY declare a **push URL**, which SHOULD be an **opaque URL, unique to each relationship**, in the style of Web Push ([RFC 8030](https://www.rfc-editor.org/rfc/rfc8030)), which already identifies the destination without revealing anything else.
 - The wallet MUST only declare URLs of push services of **its own publisher**.
 - The push URL is known only to the **person's mediators**. When a message arrives in the mailbox, the mediator SHOULD send a notice to that URL.
 - The entity **does not see the push URL** or know which wallet the person uses.
@@ -148,24 +152,25 @@ Wallet and node announce the version and capabilities they support (principle P9
 | `token_not_for_holder` | The token does not belong to whoever presents it. |
 | `request_rejected` | The entity rejects the request; it MAY include a reason. |
 | `unauthorized` | There is no valid console session for the requested operation. |
+| `outdated_version` | There is already a more recent version of that data ([network, 1.2](../framework/network.md)). |
 
 ## 10. Entity console and entity node
 
 The console is stateless ([client](../client/index.md)): it keeps no keys or data and works through the **management interface** that every entity node offers.
 
-1. **Finding the nodes.** The console resolves the entity's did:keri, reads in its KEL which nodes are bound to it and obtains their addresses from the node directory ([network, 8.1](../framework/network.md)). A node behind a Relay Node is reached through it.
+1. **Finding the nodes.** The console resolves the entity's did:keri, reads in its configuration which nodes are bound to it and obtains their addresses from the node directory ([network, 8.1](../framework/network.md)). A node behind a Relay Node is reached at the address the relay gives it ([network, 6.3](../framework/network.md)). A node that is not yet bound is found by the AID in its **binding code** ([registries, 7](../framework/registries.md)), which its operator gives to whoever creates the entity or adds the node.
 2. **Sign-in.** The sign-in QR code carries the console's ephemeral session key and a **temporary mailbox**, which the console requests from a Mediator Node chosen at random and abandons at the end of the session. The wallet delivers there the presentation of the manager credential ([protocols](../protocols/index.md)).
-3. **Session.** The console presents that presentation to the entity node, which MUST check it (signature of the entity, not revoked, `nonce`, audience) and opens a session bound to the console's session key. Each request of the console MUST be signed with that key.
-4. **Transport.** HTTPS for requests and WebSocket over TLS for live changes, end-to-end encrypted between the console and the node, also through a Relay Node. The key agreement MUST be hybrid, ML-KEM-768 with X25519 or P-256 ([cryptography](../cryptography/index.md)).
+3. **Session.** The console presents that presentation to the entity node, which MUST check it (signature of the entity, not revoked, `nonce`, audience) and opens a session bound to the console's session key. Each request of the console MUST be signed with that key. In the console's **recovery mode** ([client](../client/index.md)) there is no presentation: the node MUST only accept in that session a recovery rotation that is valid in the entity's KEL. **Binding a node.** To bind a node that is not yet bound (in **creation mode**, or a new node for an existing entity), the console also presents the node's binding code, which is its operator's consent; in creation mode it is the only thing it presents. The node MUST accept each code only once and only while it is not bound to any entity ([network, 6.4](../framework/network.md)). If the entity requires approval to open sessions ([client](../client/index.md)), the node opens the session only when that approval arrives, and otherwise answers `request_rejected`.
+4. **Transport.** HTTPS for requests and WebSocket over TLS for live changes, end-to-end encrypted between the console and the node, also through a Relay Node. The key agreement MUST be hybrid, ML-KEM-768 with P-256 ([cryptography, 3](../cryptography/index.md)).
 5. **What it allows.** Reading the entity's data and **preparing** operations. The node MUST NOT execute an operation that requires approval until it has the managers' signatures, which it requests from their wallets ([protocols](../protocols/index.md)).
 6. **Routes.** The management routes carry the version, like the read routes (section 8), and have **no** public access: without a valid session the node answers `unauthorized`.
-7. **Several nodes.** The console talks to the entity's **active** node ([network, 6.4.1](../framework/network.md)). If it does not respond, it tries the next in the binding order.
+7. **Several nodes.** The console MAY use any of the entity's bound nodes that responds; if one does not respond, it tries another. How the nodes coordinate among themselves is internal to the entity ([network, 6.4.1](../framework/network.md)).
 
 ## 11. Security and privacy considerations
 
 - **Content.** The node cannot read the messages (end-to-end encryption).
 - **Metadata at the person's mediator.** It sees when and how much each mailbox is used, and the wallet's IP address. It does not see the content, but it does see which mailboxes the same wallet collects from, so it could link the relationships it hosts. To limit this, the person hosts each relationship on only one of their 3 mediators, chosen at random ([network, 6.1](../framework/network.md)).
-- **Several relationships on the same mediator node.** A mediator node can serve several entities. If the wallet collects the mailboxes of two relationships from the same IP and at the same time, that node could deduce that the two did:peer belong to the same person, which would break F2. That is why the wallet MUST use a **separate connection per mailbox** and SHOULD NOT synchronize in time the collection of different mailboxes (for example, with random delays). Anonymity towards the network (for example, with a network relay) is out of v2026-12-beta.
+- **Several relationships on the same mediator node.** A mediator node can serve several entities. If the wallet collects the mailboxes of two relationships from the same IP and at the same time, that node could deduce that the two did:peer belong to the same person. It is network metadata, which F2 asks to mitigate where it is cheap ([principles, F2](../framework/principles.md)). That is why the wallet MUST use a **separate connection per mailbox** and SHOULD NOT synchronize in time the collection of different mailboxes (for example, with random delays). Anonymity towards the network (for example, with a network relay) is out of v2026-12-beta.
 - **Reading the network.** The queried node knows which entity DIDs are queried. The wallet SHOULD spread its queries across nodes or use a cache so as not to reveal which entities it deals with.
 - **Push.** An opaque push URL that differs per relationship prevents two entities from correlating the person through it. The push service does know that the wallet has several relationships and when it receives messages, but not with whom or what. The person places that trust when choosing the wallet.
 - **Quantum computer.** Message content uses hybrid encryption, so storing it now does not allow it to be decrypted later. The exceptions are the first message at the counter and the sign-in presentation, which carry nothing secret ([cryptography](../cryptography/index.md)).

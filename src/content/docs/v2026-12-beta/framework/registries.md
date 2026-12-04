@@ -8,14 +8,14 @@ Single list of the identifiers that the specifications use, so that two implemen
 
 ## 1. Rules
 
-1. **Form.** Almena's own identifiers are URNs with the form `urn:almena:<kind>:<name>`, in lower case and in English. They do not depend on any domain (self-sufficiency, [vision, 2.9](vision.md)).
+1. **Form.** Almena's own identifiers are URNs with the form `urn:almena:<kind>:<name>`, in lower case and in English. They do not depend on any domain (self-sufficiency, [vision, 2.9](vision.md)). The `almena` namespace is not yet registered with IANA ([RFC 8141](https://www.rfc-editor.org/rfc/rfc8141)); its registration will be requested before this version is closed.
 2. **Never reused.** An identifier that has been published is never reused for something else, even if it is withdrawn.
 3. **Versions.** Each protocol and each type carries its version. A compatible change (an optional field is added) raises the minor version; an incompatible change raises the major version and is a new identifier (P9). A receiver MUST accept a higher minor version of a major version it supports, ignoring the fields it does not know.
 4. **Additions.** New entries are added in a new version of the specification ([conventions, 4.1](../conventions.md)). Entities do not need to register their own types (section 3).
 
 ## 2. Message types
 
-The `type` header of each DIDComm message ([protocols](../protocols/index.md)) is `urn:almena:msg:<protocol>:<version>:<message>`.
+The `type` header of each DIDComm message ([protocols](../protocols/index.md)) and of each message between nodes ([node, 6](../node/index.md)) is `urn:almena:msg:<protocol>:<version>:<message>`.
 
 | Protocol | Version | Messages |
 |---|---|---|
@@ -24,10 +24,13 @@ The `type` header of each DIDComm message ([protocols](../protocols/index.md)) i
 | `credentials` | `1.0` | `refill`, `revoke-notice`, `incident-notice` |
 | `token` | `1.0` | `token-request`, `token-revoke`, `token-renew`, `token-redeem` |
 | `management` | `1.0` | `approval-request`, `approval`, `session-end` |
+| `node` | `1.0` | `heartbeat`, `entry`, `get`, `data`, `publish`, `publish-ack`, `publish-reject`, `challenge`, `challenge-response`, `evidence` |
 
 Example: `urn:almena:msg:exchange:1.0:request`.
 
-Standard DIDComm v2 messages keep their own identifiers: problem report (`https://didcomm.org/report-problem/2.0/problem-report`), Discover Features 2.0, Out-of-Band 2.0, Coordinate Mediation 3.0 and Message Pickup 3.0.
+**Between nodes.** The `node` messages travel over libp2p, each with the protocol identifier `/almena/node/1.0/<message>`, and the DHT uses `/almena/kad/1.0.0` ([node, 2.4 and 6](../node/index.md)). That way the network never mixes with the public IPFS network.
+
+Standard DIDComm v2 messages keep their own identifiers: problem report (`https://didcomm.org/report-problem/2.0/problem-report`), Discover Features 2.0, Coordinate Mediation 3.0 and Message Pickup 3.0.
 
 **Problem reports.** The `code` of a problem report is `e.p.<code>`, with the codes of the [interface, 9](../interface/index.md). Example: `e.p.request_rejected`.
 
@@ -43,7 +46,7 @@ Standard DIDComm v2 messages keep their own identifiers: problem report (`https:
 | `urn:almena:vct:token:1` | Authorization token ([protocols](../protocols/index.md)). | A bank, to a merchant |
 | `urn:almena:vct:representation:1` | Representation credential ([person life cycle, 3](person-lifecycle.md)). | Whoever has the authority, to the representative |
 
-**Types defined by an entity:** `urn:almena:vct:<aid>:<name>:<version>`, where `<aid>` is the entity's KERI AID (its did:keri without the `did:keri:` prefix). Since the AID is unique, no registration is needed. Example: `urn:almena:vct:EKYLUMmNPZeEs77Zvclf0bSN5IN-mLfLpx2ySb-HDlk4:account:1`.
+**Types defined by an entity:** `urn:almena:vct:<aid>:<name>:<version>`, where `<aid>` is the entity's KERI AID (its did:keri without the `did:keri:` prefix). Since the AID is unique, no registration is needed. Example: `urn:almena:vct:IKYLUMmNPZeEs77Zvclf0bSN5IN-mLfLpx2ySb-HDlk4:account:1`.
 
 ## 4. Field catalogue, version 1
 
@@ -82,38 +85,43 @@ Codes of the [field catalogue](../protocols/index.md). The value of each field i
 | Identifier | Where | What it is |
 |---|---|---|
 | `ES256` | JOSE `alg` | ECDSA over P-256 with SHA-256. |
-| `ALM-MLDSA65-ES256` | JOSE `alg` | Composite ML-DSA-65 + ES256 signature ([cryptography, 4](../cryptography/index.md)). |
-| `ALM-MLKEM768-P256` | JWE `alg` | Hybrid key establishment ML-KEM-768 + ECDH-ES over P-256 ([cryptography, 3](../cryptography/index.md)). |
+| `ALM-MLDSA65-ES256` | JOSE `alg` | Composite ML-DSA-65 + ES256 signature: the construction of `ML-DSA-65-ES256` in *draft-ietf-jose-pq-composite-sigs-07*. Keys: JWK `AKP` ([cryptography, 4](../cryptography/index.md)). |
+| `ALM-MLKEM768-P256` | JWE `alg` | Hybrid key encryption with HPKE and the KEM ML-KEM-768 + P-256: the construction of `HPKE-8-KE` in *draft-ietf-jose-hpke-pq-pqt-02*. Keys: JWK `AKP` ([cryptography, 3](../cryptography/index.md)). |
+| `ECDH-ES+A256KW` | JWE `alg` | Classical key establishment over P-256, only for what is sent to the counter and sign-in QR codes ([cryptography, 3](../cryptography/index.md)). |
 | `A256GCM` | JWE `enc` | Content encryption. |
 
-KERI events use the CESR codes of the CESR specification, which already include ML-DSA. The `ALM-` identifiers are provisional: when the IETF ones are final, a new version adopts them ([cryptography, 7](../cryptography/index.md)).
+KERI events use the codes of the CESR specification: SHA-256 digests have the code `I`, so every AID starts with `I`. CESR does not yet define codes for ML-DSA ([cryptography, 4](../cryptography/index.md)). The `ALM-` identifiers are provisional: when the IETF ones are final, a new version adopts them ([cryptography, 7](../cryptography/index.md)).
 
 ## 6. Network data types
 
-Each piece of data published on the network ([network, 2](network.md)) states its type, so that custodians know how to validate it ([node, 6.4](../node/index.md)): `urn:almena:data:<type>:<version>`.
+Each piece of data published on the network ([network, 2](network.md)) states its type, so that custodians know how to validate it ([node, 2.6](../node/index.md)): `urn:almena:data:<type>:<version>`. Data that never changes is located by its hash; data that changes, by a **name**: its type followed by `:` and what it describes, for example `urn:almena:data:directory-entry:1:<AID>` ([network, 1.2](network.md)). Each type also states its **expiry**: once it has passed, the network stops keeping that data ([network, 1.1.1](network.md)).
 
-| Type | Content |
-|---|---|
-| `directory-entry` | Entity directory entry. |
-| `node-entry` | Node directory entry, or its withdrawal. |
-| `form` | A form version. |
-| `vct-metadata` | Metadata of a credential type. |
-| `status-list` | A revocation list (*Token Status List*). |
-| `record` | An activity record. |
-| `trust-credential` | A credential that Almena Trust publishes about an entity. |
-| `evidence` | Misbehaviour evidence about a node. |
-| `incident` | Incident notice of an entity ([incidents, 6](incidents.md)). |
+| Type | Content | Expiry |
+|---|---|---|
+| `directory-entry` | Entity directory entry. | Never (only the latest version is kept). |
+| `entity-config` | A version of an entity configuration ([network, 6.4.2](network.md)). | Never. |
+| `node-entry` | Node directory entry, or its withdrawal. | Never (only the latest version is kept). |
+| `form` | A form version. | Never. |
+| `vct-metadata` | Metadata of a credential type. | Never (only the latest version is kept). |
+| `status-list` | A revocation list (*Token Status List*). | Never (only the latest version is kept). |
+| `record` | An activity record. | **10 years** after its `time` (provisional value). |
+| `trust-credential` | A credential that Almena Trust publishes about an entity. | Never (only the latest version is kept). |
+| `evidence` | Misbehaviour evidence about a node. | Never. |
+| `incident` | Incident notice of an entity ([incidents, 6](incidents.md)). | Never. |
 
-The KEL keeps its own KERI format.
+The KEL keeps its own KERI format and never expires: without it no earlier signature of the entity could be verified, not even a receipt.
 
 ## 7. Other codes
 
 - **Error codes:** [interface, 9](../interface/index.md).
 - **Operation codes of the records:** [network, 7.1.1](network.md).
+- **Where the holder keys are** ([client](../client/index.md)): `holder_key_storage`, in the issuance `request`, in `refill` and in each copy of a person's credential, with the values `hardware` (secure chip) and `software`.
 - **Deep links** ([client](../client/index.md)): `almena://<action>?<parameters>`, with the parameters URL-encoded. Actions in v2026-12-beta:
-  - `invite`: entity invitation. Parameters `entity` (its did:keri, required) and `form` (the network hash of a form version, optional).
-  - `signin`: console sign-in. Parameters `nonce`, `key` (the console's session key) and `mailbox` (its temporary mailbox).
+  - `invite`: entity invitation. Parameters `entity` (its did:keri, required), `form` (the network hash of a form version, optional) and `manager` (the one-time code of an invitation to be a manager, optional, [client](../client/index.md)).
+  - `signin`: console sign-in. Parameters `nonce`, `key` (the console's session key), `mailbox` (its temporary mailbox) and `exp` (its expiry), written as in `contact`. In creation and recovery modes it also carries `mode`, with the value `create` or `recover`.
+  - `contact`: single-use contact code of the counter QR ([protocols](../protocols/index.md)). Parameters `key` (the temporary P-256 key, as a `did:key`), `mailbox` (the AID of the Mediator Node that hosts the temporary mailbox, whose URL is in its node entry, [network, 8.1](network.md)) and `exp` (expiry, in seconds since 1970 UTC).
   - A wallet MUST ignore the parameters it does not know.
+- **Binding code of an entity node** ([interface, 10](../interface/index.md)): `<AID of the node>.<code>`, where the code is 128 random bits in base64url without padding. The node generates it for its operator; it works only once and only while the node is not bound to any entity.
 
 ## 8. Open questions
 

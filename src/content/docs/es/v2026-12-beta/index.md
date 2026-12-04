@@ -26,7 +26,9 @@ Quien implemente un cliente solo necesita leer `framework/`, `cryptography/`, `i
 ## Estructura del repositorio
 
 ```
-framework/ Lo común a todo: visión, principios, red, conformidad, glosario, casos de uso, registros y modelo de amenazas
+framework/ Lo común a todo: visión, principios, red, conformidad, glosario, casos de
+           uso, registros, modelo de amenazas, incidentes, regulación, ciclo de vida
+           de la persona, gobernanza y referencias
 interface/ Transporte entre nodo y cliente
 protocols/ Mensajes entre participantes (personas y entidades)
 cryptography/ Algoritmos, cifrado, firmas e inventario de claves

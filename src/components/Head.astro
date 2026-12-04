@@ -1,8 +1,18 @@
 ---
-// Starlight's <head> followed by Vercel Web Analytics, on every page.
+// Starlight's <head>, the initial state of the side menu, and Vercel Web Analytics, on every page.
 import Default from '@astrojs/starlight/components/Head.astro';
 import Analytics from '@vercel/analytics/astro';
 ---
 
 <Default><slot /></Default>
+<script is:inline>
+	// Side menu shown or hidden (button in the header, src/components/SiteTitle.astro).
+	// Set before the page paints, so that it does not flicker. The reader's last choice
+	// is kept; with no choice, it starts hidden on tablet widths (below 72rem) and shown on wider screens.
+	try {
+		const v = localStorage.getItem('al-sidebar');
+		if (v ? v === 'closed' : matchMedia('(max-width: 71.99rem)').matches)
+			document.documentElement.dataset.alSidebar = 'closed';
+	} catch {}
+</script>
 <Analytics />

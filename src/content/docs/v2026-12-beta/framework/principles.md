@@ -41,7 +41,15 @@ Relevant operations between participants are recorded on the network, so that th
 
 Anonymity protects **natural persons**. Entities are public by design: their DID document is public and their identity does not need protecting.
 
-*In practice:* identifiers, records and messages MUST NOT allow anyone outside the relationship, not even a node, to link data to the person or to relate two of their relationships.
+F2 is about **data**, not about the network:
+
+| Part | What it covers |
+|---|---|
+| **Guarantee** | Identifiers, records, credentials and the content of messages MUST NOT allow anyone outside the relationship, not even a node, to link data to the person or to relate two of their relationships. |
+| **Network metadata** | The IP address, the times, which mailboxes a wallet collects and the push service are mitigated where it is cheap (3 random mediators, separate connections, collection at unsynchronized times, [interface, 11](../interface/index.md)). The remaining risk is documented ([threat model](threat-model.md)) and is never a reason for hard requirements. |
+| **Accepted exception** | The copies of a batch share their position in the revocation list, so two entities that pool what they received could relate two presentations ([vision, 5.2](vision.md)). |
+
+*In practice:* a design that lets data be linked outside the relationship breaks F2; one that only leaves network metadata documents it and mitigates it where it is cheap.
 
 ### F3. Security and non-replication of data
 
@@ -75,7 +83,7 @@ The client, and especially the experience of the **person using it**, MUST be us
 
 ### P3. Separation between node and client
 
-The node and the client only know each other through the *node–client interface*. Neither depends on how the other is built. A person's keys and private data live only in their wallet, never on a node. An entity has **one or more entity nodes**, which act on its behalf with the authorization of its managers (M of N in the KEL): they keep its keys for daily use and are the only way into its entity store. The entity console keeps nothing and works through those nodes; the managers' rotation keys stay in their wallets.
+The node and the client only know each other through the *node–client interface*. Neither depends on how the other is built. A person's keys and private data live only in their wallet, never on a node. An entity has **one or more entity nodes**, which act on its behalf with the authorization of its managers (M of N, in the entity configuration): they keep its keys for daily use and are the only way into its entity store. The entity console keeps nothing and works through those nodes; the managers' rotation keys stay in their wallets.
 
 *In practice:* if implementing a client requires reading the node specification, the interface is incomplete.
 

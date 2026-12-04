@@ -62,7 +62,7 @@ function latestRedirects() {
 }
 
 export default defineConfig({
-	site: 'https://almena.network',
+	site: 'https://spec.almena.network',
 	markdown: { processor: unified({ remarkPlugins: [remarkMdLinks, remarkMermaid] }) },
 	redirects: latestRedirects(),
 	// Mermaid's chunks (up to ~1.5 MB for the optional ELK layout) are only downloaded on pages with diagrams, and only those a diagram needs

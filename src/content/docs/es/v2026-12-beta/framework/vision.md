@@ -37,7 +37,7 @@ En el futuro **podrá haber más** entidades de verificación. Cuando las haya, 
 
 - **Verifica** la **identidad legal** de la entidad (registro mercantil o identificador fiscal) y que **controla su dominio** web.
 - **No verifica** cómo elabora una entidad sus credenciales ni cómo comprueba la información que emite. Eso es asunto de cada entidad y de las normas que le apliquen.
-- **Revoca** su verificación, con su propia lista de revocación en la red, solo si los datos de identidad eran falsos, si la entidad deja de existir o si la entidad comete fraude contra la propia red (por ejemplo, una duplicidad en sus registros o en su KEL).
+- **Revoca** su verificación, con su propia lista de revocación en la red, solo si los datos de identidad eran falsos, si la entidad deja de existir, si pierde el control de su identidad ([incidentes, 3](incidents.md)) o si comete fraude contra la propia red (por ejemplo, una duplicidad en sus registros o en su KEL).
 - El mal uso de los datos por parte de una entidad no lo arbitra Almena: es un asunto entre la persona y la entidad, y de las autoridades competentes.
 
 Almena Trust también emite, a petición de los desarrolladores, **credenciales de conformidad** sobre implementaciones de nodo y de wallet (ver [conformidad](conformance.md)).
@@ -130,9 +130,9 @@ flowchart TB
 - Una **entidad** es un elemento **lógico** de la plataforma: una identidad (su DID) con sus usuarios gestores, sus relaciones y sus credenciales.
 - Un **nodo** es un elemento **físico** de la red: software en ejecución que aporta recursos. Lo opera un *operador*, que puede ser una entidad, una persona o cualquier organización.
 - **Nodo y entidad están desacoplados.** Un nodo no pertenece a una entidad: ofrece los servicios que su operador configure. Personas y entidades reciben sus mensajes en **mediadores** que se les asignan al azar al darse de alta.
-- **Nodo de entidad.** Toda entidad tiene al menos un nodo de entidad: un nodo vinculado a ella, con autorización M de N en su KEL, que actúa en su nombre. Guarda sus claves de uso diario y es la única vía a su **almacén de la entidad**, donde viven sus mensajes descifrados y sus datos; el nodo puede ser el propio almacén o acceder a uno bajo el control de la entidad. Nada de eso va a la red. No cambia la identidad del nodo ni tiene relación con lo que aporta a la red ([la red, 6.4](network.md)).
+- **Nodo de entidad.** Toda entidad tiene al menos un nodo de entidad: un nodo vinculado a ella, con autorización M de N en su configuración, que actúa en su nombre. Guarda sus claves de uso diario y es la única vía a su **almacén de la entidad**, donde viven sus mensajes descifrados y sus datos; el nodo puede ser el propio almacén o acceder a uno bajo el control de la entidad. Nada de eso va a la red. No cambia la identidad del nodo ni tiene relación con lo que aporta a la red ([la red, 6.4](network.md)).
 
-> **Asignación de mediadores.** En el alta, a cada persona y a cada entidad se le asignan **3 Mediator Nodes al azar** de entre todos los disponibles. En la v2026-12-beta no se cambian a voluntad; uno solo se sustituye de forma automática si desaparece. Nadie necesita operar un nodo propio. Los de una entidad se declaran con autorizaciones firmadas del papel `mailbox` de KERI y se descubren por OOBI; los de una persona solo se envían a la otra parte dentro de cada relación (primer mensaje y `mailbox-change`) ([la red, 6.1](network.md)).
+> **Asignación de mediadores.** En el alta, a cada persona y a cada entidad se le asignan **3 Mediator Nodes al azar** de entre todos los disponibles. En la v2026-12-beta no se cambian a voluntad; uno solo se sustituye de forma automática si desaparece. Ninguna persona ni entidad necesita operar un Mediator Node propio. Los de una entidad se declaran en su configuración, aprobada con M de N; los de una persona solo se envían a la otra parte dentro de cada relación (primer mensaje y `mailbox-change`) ([la red, 6.1](network.md)).
 
 - **Lo lógico y lo físico.** La información de la plataforma (DID documents públicos, registros) **vive en la red** y no depende de un nodo concreto. Otros recursos, como los **buzones de mensajería**, son físicos: existen en un nodo concreto y dependen de que ese nodo esté operativo. Por eso a cada persona y a cada entidad se le asignan 3 mediadores, y la wallet o el nodo de entidad sustituyen automáticamente el que desaparezca ([la red, 6.1](network.md)).
 
@@ -147,7 +147,7 @@ Cada participante tiene su propia identidad, basada en *identificadores descentr
 
 Una entidad no actúa sola: la **gestionan usuarios** (personas físicas) que firman, cada uno con su propia clave, las operaciones que hacen en nombre de la entidad. Así cada operación de una entidad queda atribuida a quien la firmó, lo que aporta trazabilidad.
 
-**Claves de gestor.** Cada gestor tiene, en cada uno de sus dispositivos móviles, su propia clave para la entidad en el almacén en hardware de su wallet, que nunca se sincroniza. Son las claves de rotación KERI de la entidad: nunca van a un nodo ni a la consola. Cada entidad configura su flujo de aprobación (un gestor solo o mancomunado, con el número que decida). El umbral M de N usa pesos para que cada gestor cuente como un solo voto, y añadir un dispositivo exige la aprobación de otro gestor. Si un gestor pierde un dispositivo, los demás retiran su clave; se recomienda además una clave de reserva fuera de línea ([cliente](../client/index.md)).
+**Claves de gestor.** Cada gestor tiene, en su dispositivo móvil, su propia clave para la entidad en el almacén en hardware de su wallet, que nunca se sincroniza. Son las claves de rotación KERI de la entidad: nunca van a un nodo ni a la consola. Cada entidad configura su flujo de aprobación (un gestor solo o mancomunado, con el número que decida). Cada gestor tiene una sola clave y cuenta como un voto en el umbral M de N, y cambiar de dispositivo sigue el flujo de aprobación de la entidad. Si un gestor pierde su dispositivo, los demás retiran su clave; si no llegan al umbral, por ejemplo porque la entidad tiene un solo gestor, la entidad recupera el control con su **clave de respaldo**, una hoja impresa que la consola genera en el alta ([cliente](../client/index.md)).
 
 **Gestión desde la consola de entidad.** Una entidad se gestiona desde la **consola de entidad**, un cliente de escritorio que no guarda estado. Un gestor inicia sesión con un QR desde su wallet, presentando la **credencial de gestor** que le emitió la entidad; su cuenta es su identidad en su wallet. Desde la consola se **crean** entidades (*onboarding*), se diseñan y publican formularios, se administran gestores y nodos y se preparan operaciones. Cada aprobación la firma el gestor en su wallet, y la entidad exige un umbral M de N mediante KERI (ver 5.2). Así no hace falta ningún recurso centralizado ni base de datos de gestión (ver [cliente](../client/index.md)).
 
@@ -206,7 +206,7 @@ Un escenario ilustrativo, con nombres ficticios, de cómo podría ser una peque�
 ```mermaid title="Un día en el universo Almena (1/4): buzones y avisos"
 flowchart TB
     ANA("Ana<br/>wallet en su teléfono"):::wallet
-    LUIS("Luis<br/>wallet en teléfono y tableta"):::wallet
+    LUIS("Luis<br/>wallet en su teléfono"):::wallet
     MED1["Mediator Node<br/>(empresa de alojamiento)"]:::mediator
     MED2["Mediator Node<br/>(voluntario)"]:::mediator
     CNODE["Ayuntamiento de Riberalta<br/>nodo de entidad, también Mediator Node"]:::entity
@@ -221,7 +221,7 @@ flowchart TB
 ```mermaid title="Un día en el universo Almena (2/4): lo que hacen las personas con las entidades"
 flowchart TB
     ANA("Ana<br/>wallet en su teléfono"):::wallet
-    LUIS("Luis<br/>wallet en teléfono y tableta"):::wallet
+    LUIS("Luis<br/>wallet en su teléfono"):::wallet
     KN1["Banco del Norte<br/>nodo de entidad A"]:::entity
     BNODE["Librería de la Esquina<br/>nodo de entidad"]:::entity
     CNODE["Ayuntamiento de Riberalta<br/>nodo de entidad"]:::entity
@@ -279,7 +279,7 @@ flowchart TB
 
 | Qué se ve | Qué muestra |
 |---|---|
-| **Ana, Luis, Marta y Bea** | Personas con la wallet en su teléfono. Marta y Bea además son gestoras de una entidad: inician sesión en su consola con un QR y aprueban desde su propia wallet. Luis usa su wallet en dos dispositivos. |
+| **Ana, Luis, Marta y Bea** | Personas con la wallet en su teléfono. Marta y Bea además son gestoras de una entidad: inician sesión en su consola con un QR y aprueban desde su propia wallet. |
 | **Librería de la Esquina** | Una entidad pequeña: un portátil con la consola y un único nodo de entidad en la trastienda, que no puede recibir conexiones desde internet y sale a través de un Relay Node. Recibe tokens de pago y los cobra en el banco. |
 | **Banco del Norte** | Una entidad grande: varias consolas y dos nodos de entidad que comparten un almacén de entidad, para no detenerse si uno falla. Emite credenciales de cuenta y tokens de pago. |
 | **Ayuntamiento de Riberalta** | Una entidad cuyo nodo es además Mediator Node para cualquiera: ser nodo de entidad y aportar a la red son cosas independientes. |
@@ -354,27 +354,27 @@ Siempre que sea posible se usan estándares ya definidos por los grandes organis
 **Identificadores:**
 
 - **Entidades: KERI** (*Key Event Receipt Infrastructure*), expuesto como **`did:keri`**. Cada entidad, incluida Almena Trust, tiene un identificador autocertificado (AID) y un registro de eventos de claves (KEL) encadenado y firmado. Aporta:
-  - **Pre-rotación:** la entidad compromete por adelantado la siguiente clave, de modo que el robo de la clave actual no permite tomar el control.
+  - **Pre-rotación:** la entidad compromete por adelantado la siguiente clave, de modo que la exposición de la clave actual no permite tomar el control. No protege si roban un dispositivo que guarda las dos; para eso están los otros gestores y la clave de respaldo, guardada fuera de línea ([cliente](../client/index.md)).
   - **Umbral multifirma M de N:** varias claves de varios gestores (claves en el almacén en hardware de la wallet de cada gestor) controlan la identidad.
   - **Protección frente a un ordenador cuántico:** como las claves siguientes solo se publican como resumen, un ordenador cuántico no puede deducirlas ni tomar el control de la identidad.
-  - **Testigos:** nodos de la red que reciben, firman y guardan el KEL. En Almena, los testigos son nodos custodios.
-  - **Watchers y detección de duplicidad:** quien observa el KEL detecta si una entidad presenta dos historias distintas.
+  - **Sin testigos:** KERI permite identificadores sin testigos, y Almena lo usa así. El KEL se guarda como cualquier otro dato, en nodos custodios asignados por la red ([la red, 1.2](network.md)).
+  - **Detección de duplicidad:** los custodios del KEL y los Archive Nodes guardan la primera versión que ven de cada evento y cualquier otra versión firmada por la entidad, así que una entidad que presente dos historias distintas queda en evidencia.
 - **Personas (pairwise): did:peer:4**. El DID document se intercambia solo entre las dos partes, como exige F2, y es nativo de DIDComm v2.
 - KERI se usa **solo para identificadores y gestión de claves**. Las credenciales siguen siendo **SD-JWT VC** y la mensajería **DIDComm v2**. **Descartado:** ACDC, el formato de credencial nativo de KERI.
 
 > **Fricciones conocidas.**
 > - **CESR:** KERI usa su propia codificación (CESR), distinta de JOSE/JWT, que es la de SD-JWT VC y DIDComm. Hay que convivir con las dos.
 > - **Exposición como DID:** el AID se expresa como **`did:keri`**. `did:webs` se descarta porque depende del DNS. Como `did:keri` es todavía un borrador, Almena fijará su perfil en su propio estándar.
-> - **P-256:** hay que confirmar el soporte de P-256 (ECDSA secp256r1) en CESR y en las librerías, porque es la curva de ES256 y la que admiten los almacenes de claves en hardware de los dispositivos. CESR ya define códigos para claves y firmas ML-DSA.
+> - **P-256:** CESR define códigos para claves y firmas P-256 (ECDSA secp256r1), algo importante porque es la curva de ES256 y la que admiten los almacenes de claves en hardware de los dispositivos. CESR aún no define códigos para ML-DSA, así que de momento el KEL solo lleva claves P-256 ([criptografía, 4](../cryptography/index.md)).
 
 **Formato de credencial:**
 
 - **SD-JWT VC** firmado con **ES256** (curva **P-256**), compatible con el almacenamiento seguro de los dispositivos, o con la firma compuesta **ML-DSA-65 + ES256** según [criptografía, 4](../cryptography/index.md). Cubre los niveles 1 y 2 de exposición (credencial completa y divulgación selectiva).
 - **Predicados** (nivel 3) mediante **claims booleanos precalculados por el issuer** (por ejemplo `age_over_18`, al estilo de los mDL).
-- **No correlación** mediante **lotes de credenciales de un solo uso**: la wallet usa una credencial distinta en cada presentación.
+- **No correlación** mediante **lotes de credenciales de un solo uso**: la wallet usa una credencial distinta en cada presentación, para que no se puedan ligar por la clave ni por la firma. Las copias de una credencial comparten su posición en la lista de revocación y sus fechas, así que verificadores que junten lo recibido podrían saber que vienen de la misma credencial. Se acepta por sencillez.
 - **Firmas BBS: evolución futura.** La versión actual mantiene los lotes de copias. BBS haría las presentaciones no vinculables incluso si el emisor y el verificador se ponen de acuerdo, y eliminaría la necesidad de lotes. No se adopta todavía porque su estándar no es definitivo y el hardware seguro de los dispositivos no lo soporta hoy. SHOULD reconsiderarse cuando cambien ambas condiciones (P9). BBS tampoco es poscuántica: sus pruebas conservan la privacidad incluso frente a un ordenador cuántico, pero sus firmas se podrían falsificar, así que solo podría adoptarse junto con una firma poscuántica.
-- **SD-JWT VC del IETF, no el modelo W3C VC 2.0.** Las credenciales usan el tipo de medio `application/dc+sd-jwt`. El claim `iss` es el did:keri del emisor y el `kid` identifica una clave vigente según su KEL.
-- **Vinculación al titular.** La credencial de una persona se ata a una clave de titular propia de cada copia (`cnf`), no al did:peer de la relación. Se emite en lotes de 10 copias de un solo uso y se presenta con un Key Binding JWT con el `nonce` y la audiencia del verificador. Las claves viven en el chip seguro del dispositivo y no se sincronizan ([cliente](../client/index.md)). La de una entidad se ata a una clave de su did:keri, sin lotes, y una credencial de gestor se emite en una sola copia por dispositivo.
+- **SD-JWT VC del IETF, no el modelo W3C VC 2.0.** Las credenciales usan el tipo de medio `application/dc+sd-jwt`. El claim `iss` es el did:keri del emisor y el `kid` identifica su clave de emisión en la configuración de la entidad ([la red, 6.4.2](network.md)).
+- **Vinculación al titular.** La credencial de una persona se ata a una clave de titular propia de cada copia (`cnf`), no al did:peer de la relación. Se emite en lotes de 10 copias de un solo uso y se presenta con un Key Binding JWT con el `nonce` y la audiencia del verificador. Las claves viven en el chip seguro del dispositivo y no se sincronizan ([cliente](../client/index.md)). La de una entidad se ata a una clave de su did:keri, sin lotes, y una credencial de gestor se emite en una sola copia.
 - **Metadatos de tipo (`vct`).** Cada tipo de credencial publica sus metadatos: esquema y textos de presentación en varios idiomas. Resuelven las traducciones de presentación y encajan con los [formularios](../protocols/index.md). Los metadatos de los tipos que define **Almena** (credencial de identidad de entidad y credencial de conformidad) forman parte de su estándar publicado. Cada **entidad** define y publica en la red sus propios tipos y formularios (se autoaprovisiona); su contenido es asunto suyo (P10).
 - **Revocación.** Se usa *Token Status List* del IETF. La lista se publica como **contenido de la red** (k custodios, localizable por la DHT), firmada con la clave de emisión de la entidad. Cada credencial lleva en `status` la referencia a su lista y su posición. Quien verifica la consulta en cualquier nodo, sin que la entidad sepa qué credencial comprueba.
 

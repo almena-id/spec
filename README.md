@@ -14,11 +14,11 @@ This repository contains **only the specification**, with no implementation code
 
 ## Read the specification
 
-The specification is published at **https://almena.network**:
+The specification is published at **https://spec.almena.network**:
 
-- **Latest version:** [almena.network/latest/](https://almena.network/latest/), which always points to the newest version.
-- **A fixed version:** [almena.network/v2026-12-beta/](https://almena.network/v2026-12-beta/).
-- **Spanish edition:** the same paths under `/es/`, for example [almena.network/es/latest/](https://almena.network/es/latest/).
+- **Latest version:** [spec.almena.network/latest/](https://spec.almena.network/latest/), which always points to the newest version.
+- **A fixed version:** [spec.almena.network/v2026-12-beta/](https://spec.almena.network/v2026-12-beta/).
+- **Spanish edition:** the same paths under `/es/`, for example [spec.almena.network/es/latest/](https://spec.almena.network/es/latest/).
 
 English is the reference language. When the English and Spanish texts differ, the English one prevails.
 

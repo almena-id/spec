@@ -8,14 +8,14 @@ Lista única de los identificadores que usan las especificaciones, para que dos 
 
 ## 1. Reglas
 
-1. **Forma.** Los identificadores propios de Almena son URN con la forma `urn:almena:<tipo>:<nombre>`, en minúsculas y en inglés. No dependen de ningún dominio (autosuficiencia, [visión, 2.9](vision.md)).
+1. **Forma.** Los identificadores propios de Almena son URN con la forma `urn:almena:<tipo>:<nombre>`, en minúsculas y en inglés. No dependen de ningún dominio (autosuficiencia, [visión, 2.9](vision.md)). El espacio `almena` aún no está registrado en IANA ([RFC 8141](https://www.rfc-editor.org/rfc/rfc8141)); su registro se pedirá antes de cerrar esta versión.
 2. **Nunca se reutilizan.** Un identificador publicado no se reutiliza nunca para otra cosa, aunque se retire.
 3. **Versiones.** Cada protocolo y cada tipo lleva su versión. Un cambio compatible (se añade un campo opcional) sube la versión menor; un cambio incompatible sube la versión mayor y es un identificador nuevo (P9). Un receptor MUST aceptar una versión menor superior de una versión mayor que soporte, ignorando los campos que no conozca.
 4. **Altas.** Las entradas nuevas se añaden en una versión nueva de la especificación ([convenciones, 4.1](../conventions.md)). Las entidades no necesitan registrar sus propios tipos (sección 3).
 
 ## 2. Tipos de mensaje
 
-La cabecera `type` de cada mensaje DIDComm ([protocolos](../protocols/index.md)) es `urn:almena:msg:<protocolo>:<versión>:<mensaje>`.
+La cabecera `type` de cada mensaje DIDComm ([protocolos](../protocols/index.md)) y de cada mensaje entre nodos ([nodo, 6](../node/index.md)) es `urn:almena:msg:<protocolo>:<versión>:<mensaje>`.
 
 | Protocolo | Versión | Mensajes |
 |---|---|---|
@@ -24,10 +24,13 @@ La cabecera `type` de cada mensaje DIDComm ([protocolos](../protocols/index.md))
 | `credentials` | `1.0` | `refill`, `revoke-notice`, `incident-notice` |
 | `token` | `1.0` | `token-request`, `token-revoke`, `token-renew`, `token-redeem` |
 | `management` | `1.0` | `approval-request`, `approval`, `session-end` |
+| `node` | `1.0` | `heartbeat`, `entry`, `get`, `data`, `publish`, `publish-ack`, `publish-reject`, `challenge`, `challenge-response`, `evidence` |
 
 Ejemplo: `urn:almena:msg:exchange:1.0:request`.
 
-Los mensajes estándar de DIDComm v2 conservan sus propios identificadores: problem report (`https://didcomm.org/report-problem/2.0/problem-report`), Discover Features 2.0, Out-of-Band 2.0, Coordinate Mediation 3.0 y Message Pickup 3.0.
+**Entre nodos.** Los mensajes `node` viajan por libp2p, cada uno con el identificador de protocolo `/almena/node/1.0/<mensaje>`, y la DHT usa `/almena/kad/1.0.0` ([nodo, 2.4 y 6](../node/index.md)). Así la red nunca se mezcla con la red IPFS pública.
+
+Los mensajes estándar de DIDComm v2 conservan sus propios identificadores: problem report (`https://didcomm.org/report-problem/2.0/problem-report`), Discover Features 2.0, Coordinate Mediation 3.0 y Message Pickup 3.0.
 
 **Problem reports.** El `code` de un problem report es `e.p.<código>`, con los códigos de [la interfaz, 9](../interface/index.md). Ejemplo: `e.p.request_rejected`.
 
@@ -43,7 +46,7 @@ Los mensajes estándar de DIDComm v2 conservan sus propios identificadores: prob
 | `urn:almena:vct:token:1` | Token de autorización ([protocolos](../protocols/index.md)). | Un banco, a un comercio |
 | `urn:almena:vct:representation:1` | Credencial de representación ([ciclo de vida de la persona, 3](person-lifecycle.md)). | Quien tiene autoridad, al representante |
 
-**Tipos definidos por una entidad:** `urn:almena:vct:<aid>:<nombre>:<versión>`, donde `<aid>` es el AID KERI de la entidad (su did:keri sin el prefijo `did:keri:`). Como el AID es único, no hace falta ningún registro. Ejemplo: `urn:almena:vct:EKYLUMmNPZeEs77Zvclf0bSN5IN-mLfLpx2ySb-HDlk4:account:1`.
+**Tipos definidos por una entidad:** `urn:almena:vct:<aid>:<nombre>:<versión>`, donde `<aid>` es el AID KERI de la entidad (su did:keri sin el prefijo `did:keri:`). Como el AID es único, no hace falta ningún registro. Ejemplo: `urn:almena:vct:IKYLUMmNPZeEs77Zvclf0bSN5IN-mLfLpx2ySb-HDlk4:account:1`.
 
 ## 4. Catálogo de campos, versión 1
 
@@ -82,38 +85,43 @@ Códigos del [catálogo de campos](../protocols/index.md). El valor de cada camp
 | Identificador | Dónde | Qué es |
 |---|---|---|
 | `ES256` | `alg` de JOSE | ECDSA sobre P-256 con SHA-256. |
-| `ALM-MLDSA65-ES256` | `alg` de JOSE | Firma compuesta ML-DSA-65 + ES256 ([criptografía, 4](../cryptography/index.md)). |
-| `ALM-MLKEM768-P256` | `alg` de JWE | Establecimiento de clave híbrido ML-KEM-768 + ECDH-ES sobre P-256 ([criptografía, 3](../cryptography/index.md)). |
+| `ALM-MLDSA65-ES256` | `alg` de JOSE | Firma compuesta ML-DSA-65 + ES256: la construcción de `ML-DSA-65-ES256` en *draft-ietf-jose-pq-composite-sigs-07*. Claves: JWK `AKP` ([criptografía, 4](../cryptography/index.md)). |
+| `ALM-MLKEM768-P256` | `alg` de JWE | Cifrado de clave híbrido con HPKE y el KEM ML-KEM-768 + P-256: la construcción de `HPKE-8-KE` en *draft-ietf-jose-hpke-pq-pqt-02*. Claves: JWK `AKP` ([criptografía, 3](../cryptography/index.md)). |
+| `ECDH-ES+A256KW` | `alg` de JWE | Establecimiento de clave clásico sobre P-256, solo para lo que se envía a los QR del mostrador y de inicio de sesión ([criptografía, 3](../cryptography/index.md)). |
 | `A256GCM` | `enc` de JWE | Cifrado del contenido. |
 
-Los eventos KERI usan los códigos CESR de la especificación CESR, que ya incluyen ML-DSA. Los identificadores `ALM-` son provisionales: cuando los del IETF sean definitivos, una versión nueva los adopta ([criptografía, 7](../cryptography/index.md)).
+Los eventos KERI usan los códigos de la especificación CESR: los resúmenes SHA-256 llevan el código `I`, así que todo AID empieza por `I`. CESR aún no define códigos para ML-DSA ([criptografía, 4](../cryptography/index.md)). Los identificadores `ALM-` son provisionales: cuando los del IETF sean definitivos, una versión nueva los adopta ([criptografía, 7](../cryptography/index.md)).
 
 ## 6. Tipos de dato de la red
 
-Cada dato publicado en la red ([la red, 2](network.md)) indica su tipo, para que los custodios sepan cómo validarlo ([nodo, 6.4](../node/index.md)): `urn:almena:data:<tipo>:<versión>`.
+Cada dato publicado en la red ([la red, 2](network.md)) indica su tipo, para que los custodios sepan cómo validarlo ([nodo, 2.6](../node/index.md)): `urn:almena:data:<tipo>:<versión>`. Lo que no cambia se localiza por su hash; lo que cambia, por un **nombre**: su tipo seguido de `:` y de lo que describe, por ejemplo `urn:almena:data:directory-entry:1:<AID>` ([la red, 1.2](network.md)). Cada tipo indica también su **caducidad**: pasada esta, la red deja de guardar ese dato ([la red, 1.1.1](network.md)).
 
-| Tipo | Contenido |
-|---|---|
-| `directory-entry` | Entrada del directorio de entidades. |
-| `node-entry` | Ficha del directorio de nodos, o su baja. |
-| `form` | Una versión de un formulario. |
-| `vct-metadata` | Metadatos de un tipo de credencial. |
-| `status-list` | Una lista de revocación (*Token Status List*). |
-| `record` | Un registro de actividad. |
-| `trust-credential` | Una credencial que Almena Trust publica sobre una entidad. |
-| `evidence` | Evidencia de incumplimiento sobre un nodo. |
-| `incident` | Aviso de incidente de una entidad ([incidentes, 6](incidents.md)). |
+| Tipo | Contenido | Caducidad |
+|---|---|---|
+| `directory-entry` | Entrada del directorio de entidades. | Nunca (solo se guarda la última versión). |
+| `entity-config` | Una versión de la configuración de una entidad ([la red, 6.4.2](network.md)). | Nunca. |
+| `node-entry` | Ficha del directorio de nodos, o su baja. | Nunca (solo se guarda la última versión). |
+| `form` | Una versión de un formulario. | Nunca. |
+| `vct-metadata` | Metadatos de un tipo de credencial. | Nunca (solo se guarda la última versión). |
+| `status-list` | Una lista de revocación (*Token Status List*). | Nunca (solo se guarda la última versión). |
+| `record` | Un registro de actividad. | **10 años** desde su `time` (valor provisional). |
+| `trust-credential` | Una credencial que Almena Trust publica sobre una entidad. | Nunca (solo se guarda la última versión). |
+| `evidence` | Evidencia de incumplimiento sobre un nodo. | Nunca. |
+| `incident` | Aviso de incidente de una entidad ([incidentes, 6](incidents.md)). | Nunca. |
 
-El KEL mantiene su propio formato KERI.
+El KEL mantiene su propio formato KERI y nunca caduca: sin él no se podría verificar ninguna firma anterior de la entidad, ni siquiera un recibo.
 
 ## 7. Otros códigos
 
 - **Códigos de error:** [la interfaz, 9](../interface/index.md).
 - **Códigos de operación de los registros:** [la red, 7.1.1](network.md).
+- **Dónde están las claves de titular** ([cliente](../client/index.md)): `holder_key_storage`, en el `request` de emisión, en el `refill` y en cada copia de una credencial de persona, con los valores `hardware` (chip seguro) y `software`.
 - **Enlaces profundos** ([cliente](../client/index.md)): `almena://<acción>?<parámetros>`, con los parámetros codificados para URL. Acciones en v2026-12-beta:
-  - `invite`: invitación de una entidad. Parámetros `entity` (su did:keri, obligatorio) y `form` (el hash en la red de una versión de formulario, opcional).
-  - `signin`: inicio de sesión en la consola. Parámetros `nonce`, `key` (la clave de sesión de la consola) y `mailbox` (su buzón temporal).
+  - `invite`: invitación de una entidad. Parámetros `entity` (su did:keri, obligatorio), `form` (el hash en la red de una versión de formulario, opcional) y `manager` (el código de un solo uso de una invitación para ser gestor, opcional, [cliente](../client/index.md)).
+  - `signin`: inicio de sesión en la consola. Parámetros `nonce`, `key` (la clave de sesión de la consola), `mailbox` (su buzón temporal) y `exp` (su caducidad), escritos como en `contact`. En los modos de creación y de recuperación lleva además `mode`, con el valor `create` o `recover`.
+  - `contact`: código de contacto de un solo uso del QR del mostrador ([protocolos](../protocols/index.md)). Parámetros `key` (la clave P-256 temporal, como `did:key`), `mailbox` (el AID del Mediator Node que aloja el buzón temporal, cuya URL está en su ficha, [la red, 8.1](network.md)) y `exp` (caducidad, en segundos desde 1970 UTC).
   - Una wallet MUST ignorar los parámetros que no conozca.
+- **Código de vinculación de un nodo de entidad** ([interfaz, 10](../interface/index.md)): `<AID del nodo>.<código>`, donde el código son 128 bits aleatorios en base64url sin relleno. El nodo lo genera para su operador; solo sirve una vez y solo mientras el nodo no está vinculado a ninguna entidad.
 
 ## 8. Preguntas abiertas
 

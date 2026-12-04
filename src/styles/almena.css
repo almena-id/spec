@@ -188,6 +188,84 @@ h1#_top,
 	}
 }
 
+/* Button that shows or hides the side menu (tablet and desktop). On mobile
+   Starlight's own menu button opens the menu over the page. */
+.al-sidebar-toggle {
+	display: none;
+}
+@media (min-width: 50rem) {
+	.al-sidebar-toggle {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		align-self: center;
+		flex-shrink: 0;
+		width: 2.25rem;
+		height: 2.25rem;
+		margin-inline-end: 0.25rem;
+		padding: 0;
+		border: 1px solid var(--sl-color-hairline-light);
+		border-radius: 0.375rem;
+		background: transparent;
+		color: var(--sl-color-gray-2);
+		cursor: pointer;
+	}
+	.al-sidebar-toggle:hover,
+	.al-sidebar-toggle:focus-visible {
+		color: var(--sl-color-accent);
+		border-color: var(--sl-color-accent);
+	}
+	.al-sidebar-toggle[aria-expanded='false'] .al-sidebar-toggle-fill {
+		opacity: 0.35;
+	}
+	/* Hidden: the menu goes away and the content takes its width. */
+	:root[data-has-sidebar][data-al-sidebar='closed'] {
+		--sl-content-inline-start: 0rem;
+	}
+	:root[data-al-sidebar='closed'] .sidebar-pane {
+		display: none;
+	}
+}
+
+/* Tablet header (50rem to 75rem): Starlight's grid does not leave room for the
+   title, the search box and the top menu, so the header becomes a row that
+   puts the title on the left and the menus on the right, with shorter labels
+   and the search box reduced to its icon. */
+@media (min-width: 50rem) and (max-width: 74.99rem) {
+	div.header {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+	}
+	div.header > .title-wrapper {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	div.header > .right-group {
+		margin-inline-start: auto;
+	}
+	.al-title-version {
+		display: none;
+	}
+	.header button[data-open-modal] > :is(span, kbd) {
+		display: none;
+	}
+	.al-topnav {
+		gap: 1rem;
+	}
+	.header .al-long {
+		display: none;
+	}
+	.header .al-short {
+		display: inline;
+	}
+}
+@media (min-width: 50rem) and (max-width: 59.99rem) {
+	div.header > .title-wrapper .site-title {
+		display: none;
+	}
+}
+
 /* "— version v2026-12-beta" next to the site title */
 .al-title {
 	display: flex;

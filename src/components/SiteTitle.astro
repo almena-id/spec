@@ -1,14 +1,59 @@
 ---
-// Site title followed by the version being read ("— version v2026-12-beta"),
-// as on spec.matrix.org.
+// Button that shows or hides the side menu (tablet and desktop; on mobile Starlight's
+// menu button does it), then the site title followed by the version being read
+// ("— version v2026-12-beta"), as on spec.matrix.org.
 import Default from '@astrojs/starlight/components/SiteTitle.astro';
 import AlmenaLogo from './AlmenaLogo.astro';
 const es = Astro.locals.starlightRoute.locale === 'es';
+const hasSidebar = Astro.locals.starlightRoute.hasSidebar;
 const match = Astro.url.pathname.match(/\/v(\d{4}-\d{2}(?:-beta)?)\//);
+const label = es ? { show: 'Mostrar menú', hide: 'Ocultar menú' } : { show: 'Show menu', hide: 'Hide menu' };
 ---
 
 <div class="al-title">
+	{hasSidebar && (
+		<button
+			type="button"
+			class="al-sidebar-toggle"
+			aria-controls="starlight__sidebar"
+			aria-expanded="true"
+			aria-label={label.hide}
+			title={label.hide}
+			data-show={label.show}
+			data-hide={label.hide}
+		>
+			<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<rect x="3" y="4" width="18" height="16" rx="2" />
+				<path d="M9 4v16" />
+				<path class="al-sidebar-toggle-fill" d="M5.5 7.5h1.5M5.5 10.5h1.5M5.5 13.5h1.5" />
+			</svg>
+		</button>
+	)}
 	<a href={es ? '/es/' : '/'} class="al-title-logo" aria-hidden="true" tabindex="-1"><AlmenaLogo /></a>
 	<Default />
 	{match && <span class="al-title-version">— {es ? 'versión' : 'version'} v{match[1]}</span>}
 </div>
+
+<script>
+	// Shows or hides the side menu and remembers the choice (initial state: src/components/Head.astro).
+	const root = document.documentElement;
+	for (const btn of document.querySelectorAll<HTMLButtonElement>('.al-sidebar-toggle')) {
+		const sync = () => {
+			const open = root.dataset.alSidebar !== 'closed';
+			const text = (open ? btn.dataset.hide : btn.dataset.show) ?? '';
+			btn.setAttribute('aria-expanded', String(open));
+			btn.setAttribute('aria-label', text);
+			btn.title = text;
+		};
+		sync();
+		btn.addEventListener('click', () => {
+			const open = root.dataset.alSidebar === 'closed';
+			if (open) delete root.dataset.alSidebar;
+			else root.dataset.alSidebar = 'closed';
+			try {
+				localStorage.setItem('al-sidebar', open ? 'open' : 'closed');
+			} catch {}
+			sync();
+		});
+	}
+</script>

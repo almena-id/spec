@@ -16,8 +16,6 @@ v2026-12-beta content:
 - **Records and receipts:** what the person receives when an operation is recorded on the network ([network, section 7](../framework/network.md)).
 - **Entity management:** the manager credential, signing in to the entity console and the managers' approvals ([client](../client/index.md)).
 
-Candidates to adopt or adapt: Issue Credential 3.0 and Present Proof 3.0 (DIDComm), with SD-JWT VC credentials.
-
 A complete case with every message written out, and test vectors, is in [Example: payment with a token](example-token.md).
 
 A document in `protocols/` MUST NOT depend on `node/` or `client/`.
@@ -84,23 +82,28 @@ stateDiagram-v2
 
 **Invitation by the entity.**
 
-1. The invitation is an `almena://` **link** (or a QR code containing it) with the entity's did:keri and, optionally, the specific form it offers. It is the out-of-band invitation (OOBI) of the [interface, 3.1](../interface/index.md).
+1. The invitation is an `almena://invite` **link** (or a QR code containing it) with the entity's did:keri and, optionally, the specific form it offers ([registries, 7](../framework/registries.md)). The wallet then follows the steps of the [interface, 3.1](../interface/index.md).
 2. **The person always sends the first message.** The wallet follows the normal flow: it checks the entity, shows the form and the person decides whether to send it.
 3. An entity **cannot write** to a person with whom it has no relationship, because it does not know any of their mailboxes. That way the person controls who gets into their wallet. The only exception is the QR code the person themself shows at a counter (next section), which is their express consent.
+
+**Between two entities.** In v2026-12-beta it is only needed for [UC-01](../framework/use-cases.md), between the merchant and the bank. It works in the same way, with two differences:
+
+1. Both use their did:keri, whose DID document already lists their mediators, so the first message carries no `mailbox`.
+2. The relationship is born with the merchant's first `token-renew` or `token-redeem`, and the bank writes `relationship.created` when it responds.
 
 ## Exchange
 
 **A single flow for issuance and verification.** In both cases the holder (person or entity) proves something to an entity. The difference is only in the **consequence**:
 
 - **Issuance:** the entity asserts something new of which it is the source (relying on the form data, on documents or on the presentation of another credential) and responds with **a credential** or with a rejection.
-- **Verification:** the entity asserts nothing new: it only checks credentials from others (authentic, bound to the holder and not revoked) and responds with **a result** (accepted or rejected). No credential is generated; the verification generates its record (`presentation.verified`).
+- **Verification:** the entity asserts nothing new: it only checks what the holder presents (credentials from others, which must be authentic, bound to the holder and not revoked, data or documents) and responds with **a result** (accepted or rejected), for example to give access or allow an action. No credential is generated; the verification generates its record (`presentation.verified`).
 
-The flow is the same: form → signed request → acknowledgement → response. Only the type of response changes.
+The flow is the same: form → signed request → acknowledgement → response. Only the type of response changes. There are no types of form: the entity decides the consequence when it processes the request (section "Forms").
 
 **How it starts and one-time code.** So that a presentation cannot be copied and reused, the entity MUST provide a **one-time code** (`nonce`), which the presentation includes in its Key Binding JWT together with the audience (the entity). There are two ways to start:
 
 1. **The entity requests it** within a relationship that already exists: it sends what it needs (DCQL), what it needs it for and the code.
-2. **The holder starts it** from a form. If the form does not ask for credentials, the holder's `request` is already complete. If it does, the holder sends a `request` without presentations and the entity automatically responds with a `presentation-request` that carries the code; the holder then sends its complete `request`. The flow is therefore always the same, and the acknowledgement only means "received".
+2. **The holder starts it** from a form. If the form, or the path the person chose in it, does not ask for credentials, the holder's `request` is already complete. If it does, the holder sends a `request` without presentations and the entity automatically responds with a `presentation-request` that carries the code; the holder then sends its complete `request`. The flow is therefore always the same, and the acknowledgement only means "received".
 
 In both cases the wallet shows the person what is requested and why, the person accepts, and the wallet sends only the necessary data (selective disclosure or predicate), signed with the holder key in the chip.
 
@@ -131,14 +134,14 @@ sequenceDiagram
 
 **Holder profile: person or entity.** In an exchange, both a person and an entity act with a **holder profile**, with the same flow.
 
-1. **Person with several devices.** Their relationships and their mailbox are the same on all of them, because the seed is synchronized. The **copies of their credentials belong to each device**: each one has its holder keys in its chip and requests its own copies from the issuer automatically ([client](../client/index.md)). The person can present from any device that has copies.
+1. **Person on a single device.** A person uses their wallet on one device at a time. The **copies of their credentials belong to that device**: when changing device, the new one requests its own copies from the issuer automatically ([client](../client/index.md)).
 2. **Entity as holder.** Its credentials live in its **entity store**, handled by its entity node, not on its managers' devices or on the console. They are bound to its **did:keri** (a key of its own, kept by the entity node), **without batches of copies**, because an entity is public and does not need its presentations to be unlinkable. The managers only **approve**, from their wallets, according to the approval flow the entity has configured (a specific manager or joint signatures).
 
 **In person, at a counter.** Here the direction is reversed: the **person shows a QR code** in their wallet and a **manager** of the entity scans it.
 
-1. The QR code carries a **single-use contact code** (a temporary key and a mailbox), not the relationship identifier, because the wallet does not yet know which entity will scan it. It expires after a few minutes. Showing it is the person's consent for that entity to write to them.
-2. The manager scans it with the computer's camera from the **entity console**, signed in to the entity they represent, and the entity node sends its first message to that contact code. The QR code only carries a P-256 key, so that first message MUST NOT carry personal data: only the entity's did:keri and the invitation to continue. Everything is hybrid from the wallet's reply onwards ([cryptography](../cryptography/index.md)).
-3. The wallet checks the entity's identity (Almena Trust) and shows the person who it is; the person MAY reject it. If the person accepts, the wallet answers with its stable did:peer:4 for that entity and discards the contact code. If a relationship already existed, it continues (one relationship per entity).
+1. The QR code carries a **single-use contact code**, an `almena://contact` link with a temporary key, a mailbox and its expiry ([registries, 7](../framework/registries.md)), not the relationship identifier, because the wallet does not yet know which entity will scan it. It expires after a few minutes. Showing it is the person's consent for that entity to write to them.
+2. The manager scans it with the computer's camera from the **entity console**, signed in to the entity they represent, and the entity node sends its first message to that contact code: a `presentation-request` with the form and its one-time code, signed by the entity. The QR code only carries a P-256 key, so that first message MUST NOT carry personal data. Everything is hybrid from the wallet's reply onwards ([cryptography](../cryptography/index.md)).
+3. The wallet checks the entity's identity (Almena Trust) and shows the person who it is; the person MAY reject it. If the person accepts, the wallet answers with the `request` of that form, in the same thread and from its stable did:peer:4 for that entity, and discards the contact code. If the relationship is new, that `request` is its first message (section "First contact"); if it already existed, it continues (one relationship per entity).
 4. If there was no relationship, it exists when the person accepts, and at that moment the entity writes `relationship.created`; if it already existed, no new record is written. From there the exchange follows the normal flow.
 
 ```mermaid title="In person, at a counter: the person shows a QR code"
@@ -151,11 +154,11 @@ sequenceDiagram
     W->>P: Shows a QR with a one-time contact code (temporary key + mailbox, expires in minutes)
     M->>W: Scans the QR from the entity console
     M->>E: The console hands over the contact code
-    E->>W: First message, addressed to the contact code
+    E->>W: presentation-request (form, nonce), addressed to the contact code
     W->>W: Checks the entity's identity (Almena Trust)
     W->>P: Shows who the entity is
     alt The person accepts
-        W->>E: Answers with its stable did:peer:4 for this entity
+        W->>E: request in the same thread, from its stable did:peer:4
         W->>W: Discards the contact code
         Note over E: Writes relationship.created (unless the relationship already existed)
         Note over W,E: The exchange follows the normal flow
@@ -172,7 +175,7 @@ Without an Internet connection there is no exchange in v2026-12-beta.
 2. The person receives a **receipt** with that record.
 3. The entity SHOULD NOT keep a copy of the presented data beyond what its declared purpose requires (F3). If the law obliges it to keep them, that is its responsibility (P10).
 
-**Informed consent.** In every form, for issuance or verification, the wallet MUST show the person **exactly which of their data will be shared** (and why) before they approve or reject the operation. Without that express approval nothing is sent.
+**Informed consent.** In every form, the wallet MUST show the person **exactly which of their data will be shared** (and why), and what they may receive if the form states it, before they approve or reject the operation. If the form has several paths, the person chooses one, and the wallet MAY suggest the one they can complete with the credentials they already have. Without that express approval nothing is sent.
 
 ## Authorization token
 
@@ -227,7 +230,7 @@ sequenceDiagram
     Note over C,B: Renewal, before the token expires
     C->>B: token-renew (current token)
     alt The permission is still in force
-        B->>C: issue (new token) and records token.issued
+        B->>C: issue (new token) + receipt of token.issued
     else The permission was revoked or ended
         B->>C: problem report credential_revoked
     end
@@ -246,7 +249,7 @@ How records are stored on the network is in [network, section 7](../framework/ne
 **The receipt.**
 
 1. Each time an entity writes a record (creation or closing of a relationship, issuance, verification, token…), it MUST attach the **signed record** to the same message with which it responds. No separate message is needed.
-2. The wallet stores it and, after **24 hours**, checks that it is published on the network. If it is not, the wallet publishes it ([network, 7.3](../framework/network.md)).
+2. The wallet stores it and, after **24 hours**, checks that it is published on the network. If it is not, the wallet publishes it ([network, 7.1](../framework/network.md)).
 3. The wallet MUST show the person a **history** of each relationship in plain language (for example, "3 December, 10:15: the bank issued your account credential").
 4. The person MAY **hand a receipt** to whomever they want (for example, an auditor or a judge) to prove an operation. Only with that receipt can a third party link the record to the person (F2).
 
@@ -276,17 +279,15 @@ sequenceDiagram
 | Creation or closing of a relationship | The entity | The person, or the other entity |
 | Issuance or revocation of a credential | The issuer | The holder |
 | Verification | The verifier | The holder |
-| Issuance, renewal and revocation of a token | The bank | The person (and the merchant, if it renews) |
+| Issuance or revocation of a token | The bank | The person |
+| Renewal of a token | The bank | The merchant |
 | Redemption of the token | The bank | The merchant |
 
 When the person acts (for example, when revoking a token or closing a relationship), they request it and the entity records it. **The person never writes records**: they only publish a receipt if the entity did not.
 
 ## Forms
 
-**Entities design, publish and version forms**. A form is the public definition of an exchange that the entity offers, and holders consume it to:
-
-- **request** a verifiable credential from the entity (issuance), or
-- **prove** something to the entity (presentation).
+**Entities design, publish and version forms**. A form is the public definition of what an entity asks for in an exchange: data, documents and credentials, each with its purpose. **Each entity composes its forms as it wishes**; this specification only defines their format. There are no types of form: the same form can end in a new credential, in an acceptance that gives access or allows an action, or in a rejection, and the entity decides it when it processes each request (section "Exchange").
 
 It can be consumed by **person holders** (from their wallet) and **entity holders**.
 
@@ -294,13 +295,14 @@ It can be consumed by **person holders** (from their wallet) and **entity holder
 
 **Publication and versioning:**
 
-- Each version of a form is immutable network content, identified by its hash ([network, 1.1](../framework/network.md)), and is **signed by the entity** with the keys of its KEL.
+- Each form has a **code** chosen by the entity, unique among its forms (letters `a-z`, digits and hyphens), and a version number that grows with each change.
+- Each version of a form is immutable network content, identified by its hash ([network, 1.1](../framework/network.md)), and is **signed by the entity** with its issuing key ([network, 6.4.2](../framework/network.md)).
 - A published version does not change: a change generates a new version. That way a holder knows exactly what they accepted.
-- Every exchange request MUST refer to the specific version of the form it uses.
+- Every exchange request MUST refer to the specific version of the form it uses, by its hash.
 
 **Issuer competence.** Almena verifies the **identity** of an entity (with the credential Almena Trust publishes on the network), but does not guarantee that it is competent to issue a specific type of credential. Deciding whether to trust that issuer for that data is up to whoever receives the credential.
 
-**Self-provisioning.** Each entity defines its own credential types and the forms a person fills in to request them. It does not need anyone's permission to do so.
+**Self-provisioning.** Each entity defines its own credential types and its forms. It does not need anyone's permission to do so.
 
 **Field catalogue.** So that each entity does not have to invent its fields, the platform offers a **catalogue of predefined, reusable field types**, based on standards whenever they exist (for example, the country according to ISO 3166). The catalogue is part of Almena's published standard. A form SHOULD use a catalogue field when a suitable one exists, and MAY define its own fields when not. Almena is global, so the v2026-12-beta catalogue is based only on **global standards**:
 
@@ -313,45 +315,47 @@ It can be consumed by **person holders** (from their wallet) and **entity holder
 
 **Format and request flow.**
 
-1. **The form.** It is a JSON document signed by the entity, with the type of exchange (issuance or presentation), the credential type (`vct`), the version and the list of fields. Each field is from the catalogue or custom, and carries its declared purpose. A field MAY be an **attached document** (for example, a copy of a degree certificate), with the formats and maximum size the entity specifies.
+1. **The form.** It is a JSON document signed by the entity, with its code and version, what it asks for (fields, documents and credentials, in common or by paths) and, optionally, what the person may receive. Each field is from the catalogue or custom, and carries its declared purpose. A field MAY be an **attached document** (for example, a copy of a degree certificate), with the formats and maximum size the entity specifies.
 2. **The request.** The person fills in the form in their wallet, **signs** it and sends it via DIDComm to the **entity's mailbox**. Attachments travel inside the same encrypted message.
-3. **The response.** The entity processes the request and responds with a **rejection**, which MAY include the reason, or with **the credential**, issued in batches of copies (see [vision, 5.2](../framework/vision.md)). Issuance generates its record on the network (`credential.issued`).
+3. **The response.** The entity processes the request and decides: a **rejection**, which MAY include the reason; an **acceptance** without a credential (`result`); or **the credential**, issued in batches of copies (see [vision, 5.2](../framework/vision.md)), if the form states that the person may receive it. An acceptance generates its record on the network (`presentation.verified`) and an issuance its own (`credential.issued`).
 4. **Credential content.** The entity defines the credential's information. In addition, every credential MUST include the **network's own fields**, required by the very concept of a verifiable credential: issuer (`iss`, its did:keri), issuance date (`iat`), type (`vct`), holder key (`cnf`) and revocation reference (`status`). Expiry (`exp`) is OPTIONAL and decided by the entity.
-5. **Presentations.** What a presentation form asks for is expressed with **DCQL** (the OpenID4VP query language), and its presentation in the wallet comes from the metadata of the `vct` type.
+5. **Credentials requested.** The credentials a form, or a path, asks for are expressed with **DCQL** (the OpenID4VP query language), and their presentation in the wallet comes from the metadata of their `vct` type.
 
 **Form document.** A form contains:
 
-1. **Identity:** the entity (did:keri), the exchange type (issuance or presentation), the credential type (`vct` and its version), the form version and the publication date.
+1. **Identity:** the entity (did:keri), the form's code and version, and the publication date.
 2. **Texts:** a title and a description, translated with BCP 47 tags, and a default language for when the person's language is not available.
 3. **Fields:** a list. Each field carries a code; its origin (a catalogue field, with the catalogue version, or a basic type); whether it is required; its purpose, translated; and its label, translated (catalogue fields take the label from the catalogue). A closed list carries its options; an attachment carries the accepted formats and the maximum size.
 4. **Credentials requested:** the DCQL query, if the form asks for credentials.
-5. **Indicative deadline** (MAY).
-6. **Signature** of the entity with a current key of its KEL.
+5. **Paths** (MAY): alternatives from which the person chooses one, for example a credential or a copy of a document. Each path carries a code, a translated label and its own fields and credentials requested (items 3 and 4); what is outside the paths is asked in all of them.
+6. **What the person may receive** (MAY): the credential type (`vct`) that the entity may issue at the end. The wallet shows it to the person and sends the holder keys for it. Without it, the entity can only accept or reject.
+7. **Indicative deadline** (MAY).
+8. **Signature** of the entity with its issuing key.
 
 **Active versions.**
 
-1. For each credential type, an entity has **a single active version** of the request form. Publishing a new version deactivates the previous one. New requests MUST use the active version; those already sent with the previous one are processed with the version they used.
+1. Each form (each code) has **a single active version**. Publishing a new version deactivates the previous one. An entity MAY have as many forms as it wishes, also several for the same credential type. New requests MUST use the active version; those already sent with the previous one are processed with the version they used.
 2. The **credential type** (`vct`) is also versioned. Old versions **do not lose validity**: they are simply different versions.
 3. Whether a credential is in force is decided **only by its revocation** (and its expiry, if the entity set one), not by the version of its type or its form.
 
 **Where they are listed and who approves them.**
 
-1. An entity's forms are listed in its **entry in the public entity directory**: for each credential type, the active version of its form. They do not go in the KEL, which is only for keys.
+1. An entity's forms are listed in its **entry in the public entity directory**: for each form, its code and the hash of its active version. They do not go in the KEL or in the entity configuration.
 2. Publishing or changing a form, or a version of a credential type, follows the **approval flow the entity has configured** (a specific manager or joint signatures; see [client](../client/index.md)). Responsibility lies with the managers, and the approval is kept in the entity's internal audit log ([network, section 7](../framework/network.md)).
 
 ## Entity management
 
 How the entity console and the managers' wallets work is in the [client](../client/index.md). The messages are defined here.
 
-**Manager credential.** The entity issues it with the normal issuance flow, over its relationship with the person: it is a credential of type `almena.manager` that carries the entity, the manager's public keys for that entity and, optionally, a name or role. It is issued in a single copy per device, bound to a holder key in that device's secure chip. Removing a manager revokes it (`credential.revoked`).
+**Manager credential.** The entity issues it with the normal issuance flow, over its relationship with the person: it is a credential of type `urn:almena:vct:manager:1` that carries the entity, the manager's public keys for that entity and, optionally, a name or role. It is issued in a single copy, bound to a holder key in the secure chip of the manager's device. Removing a manager revokes it (`credential.revoked`).
 
 **Signing in to the console.** It is a verification in which the console acts as verifier on behalf of the entity. The console has no relationship with the person, so the request travels in the QR code, as in the counter, in the opposite direction.
 
-1. The sign-in QR code carries an out-of-band `presentation-request` for the `almena.manager` credential, with the `nonce`, its expiry, the console's ephemeral session key and the temporary mailbox where to reply.
+1. The sign-in QR code carries an out-of-band `presentation-request` for the `urn:almena:vct:manager:1` credential, with the `nonce`, its expiry, the console's ephemeral session key and the temporary mailbox where to reply.
 2. The wallet answers with a `request` that carries the presentation of each chosen manager credential, encrypted for the session key. The Key Binding JWT carries the `nonce` and, as audience, the session key.
-3. The console opens a session with each entity node, which checks the presentation again ([interface, 10](../interface/index.md)).
+3. The console opens a session with each entity node, which checks the presentation again and, if the entity requires it, waits for the approval of another manager ([interface, 10](../interface/index.md)).
 4. Signing in writes no activity record: it goes to the entity's internal audit log.
-5. **Creation mode.** To create a new entity, the QR code asks for no credential and the wallet answers with a `request` without presentations, only to open the session ([client](../client/index.md)).
+5. **Creation and recovery modes.** To create a new entity, or to recover one with its backup key, the QR code asks for no credential and the wallet answers with a `request` without presentations, only to open the session ([client](../client/index.md)).
 
 ```mermaid title="Signing in to the entity console with the wallet"
 sequenceDiagram
@@ -409,14 +413,14 @@ All messages travel as DIDComm v2 messages inside the relationship (pairwise `di
 
 | Group | Message | Sender → recipient | Purpose |
 |---|---|---|---|
-| Exchange | `request` | holder → entity | Signed form request that starts an issuance or a verification. |
-| Exchange | `presentation-request` | entity → holder | The entity starts a verification and sends the form plus its nonce. |
+| Exchange | `request` | holder → entity | Signed form request that starts an exchange. |
+| Exchange | `presentation-request` | entity → holder | The entity sends a form plus its nonce: to ask for credentials, or as its first message at a counter. |
 | Exchange | `ack` | entity → holder | "Received": confirms the request. It carries no nonce. |
 | Exchange | `issue` | entity → holder | Issuance response: the credential (in batches for persons) and the record receipt. |
 | Exchange | `result` | entity → holder | Verification response: the result and the record receipt; no credential. |
 | Exchange | `cancel` | holder → entity | The holder withdraws a pending request. |
-| Relationship | `close` | either party | Ends the relationship (`relationship.ended`). |
-| Relationship | `mailbox-change` | either party | Announces a new mailbox (mediator) for the relationship. |
+| Relationship | `close` | either party | Ends the relationship (`relationship.ended`). The person MAY ask for erasure with `erase`, and for the revocation of what was issued in it with `revoke`. |
+| Relationship | `mailbox-change` | person → entity | Announces a new mailbox (mediator) for the relationship. An entity changes its mediators in its configuration ([network, 6.4.2](../framework/network.md)). |
 | Credentials | `refill` | wallet → issuer | Asks for a new batch of copies of a credential already issued. |
 | Token | `token-request` | wallet → bank | Asks the bank to issue a token for a specific merchant. |
 | Token | `token-revoke` | wallet → bank | The person revokes the permission behind a token. |
@@ -436,18 +440,21 @@ Every message carries the standard DIDComm v2 header: `id` (unique), `type` (Alm
 
 | Field | Required | Content |
 |---|---|---|
-| `form` | MUST | The entity, the credential type (`vct`) and the form version. |
-| `fields` | MUST | The value of each field of the form. |
-| `mailbox` | first message of a relationship | The person's mailbox address (it is not in the did:peer:4 document). |
+| `form` | MUST, except with `manager` | The network hash of the form version used ([network, 1.1](../framework/network.md)). |
+| `path` | if the form has paths | The code of the path the person chose. |
+| `fields` | with `form` | The value of each field of the form. |
+| `mailbox` | first message of a relationship | The person's mailbox (it is not in the did:peer:4 document): `mediator`, the AID of its Mediator Node, and `uri`, the DIDComm URL that the mediator signs in its node entry ([network, 8.1](../framework/network.md)). |
 | `attachments` | MAY | Documents, if the form asks for them (DIDComm attachments). |
-| `holder_keys` | issuance to a person | The 10 public holder keys, one per copy of the batch (a single one for a manager credential, which has one copy per device). |
-| `presentations` | if the form asks for credentials | The presentations (only the necessary data), each with its Key Binding JWT including the entity's nonce. |
+| `holder_keys` | if the form states what a person may receive, and with `manager` | The 10 public holder keys, one per copy of the batch (a single one for a manager credential, which has a single copy). |
+| `holder_key_storage` | with `holder_keys` | Where the wallet keeps those keys: `hardware` (secure chip) or `software`. It is a declaration, which the issuer writes in each copy ([client](../client/index.md)). |
+| `presentations` | if the form or the chosen path asks for credentials | The presentations (only the necessary data), each with its Key Binding JWT including the entity's nonce. |
+| `manager` | in the request for a manager credential, which has no form | In an invitation, the one-time `code` of the invitation, the manager's public `key` for that entity and the digest of their `next` key (KERI pre-rotation). Empty for the founding manager and after a recovery, because the key is already in the KEL event they signed ([client](../client/index.md)). |
 
 ### Fields of `presentation-request`
 
 | Field | Required | Content |
 |---|---|---|
-| `form` | MUST | The entity, the credential type and the form version. The form already states the credentials it asks for (DCQL) and the purpose of each piece of data, so they are not repeated. |
+| `form` | MUST | The network hash of the form version. The form already states the credentials it asks for (DCQL) and the purpose of each piece of data, so they are not repeated. |
 | `nonce` | MUST | The one-time code. |
 | `nonce_expires` | MUST | Until when the code is valid. After that the entity responds `nonce_invalid`. |
 
@@ -455,27 +462,27 @@ If it answers a holder's `request`, it goes in the same thread (`thid`). If the 
 
 ### Fields of `issue` and `result`
 
-1. **`issue`** (issuance response): the **credentials** (10 copies for a person, each bound to one of the keys sent in the `request`, in the same order; a single copy for a manager credential; for an entity, a single copy bound to its did:keri), the **receipt** of the `credential.issued` record, and a **reference to the issuance** that the wallet later uses in `refill`.
+1. **`issue`** (issuance response): the **credentials** (10 copies for a person, each bound to one of the keys sent in the `request`, in the same order, and carrying the `holder_key_storage` declared there; a single copy for a manager credential; for an entity, a single copy bound to its did:keri), the **receipt** of the `credential.issued` record, and a **reference to the issuance** that the wallet later uses in `refill`.
 2. **`result`** (verification response): the **result** (accepted) and the **receipt** of the `presentation.verified` record.
 
 If the entity does not accept, in an issuance or in a verification, it responds with a problem report with the code `request_rejected` and an optional reason. `result` therefore only carries positive answers, and rejection works the same way in both cases.
 
-**Receipts in a response.** Every response that carries receipts (`issue`, `result`, `ack`, `close`, `revoke-notice`) puts them in a **`receipts` list**, because the first response of a relationship carries two: `relationship.created` and that of the operation.
+**Receipts in a response.** Every response that carries receipts (`issue`, `result`, `ack`, `close`, `revoke-notice`) puts them in a **`receipts` list**, because the first response of a relationship carries two: `relationship.created` and that of the operation. A problem report that answers the first message of a relationship also carries a `receipts` list, with that of `relationship.created`, because the relationship exists even if the entity rejects the request.
 
 ### Fields of the simpler messages
 
 1. **`ack`:** only the thread (`thid`) of the `request` it confirms. It MAY carry an estimated response time, which is indicative only.
 2. **`cancel`:** only the thread of the `request` being withdrawn. If the entity has already responded, it answers with a problem report.
-3. **`close`:** an optional reason. The entity is responsible for the `relationship.ended` record. If the person closes, the entity confirms with an `ack` that carries the receipt. If the entity closes, the receipt goes in the `close` itself.
-4. **`mailbox-change`:** the new mailbox address and the moment from which it applies. The old mailbox is kept until it is empty, for 30 days at most.
-5. **`refill`:** which credential is being refilled (a reference to the original issuance) and 10 new public holder keys. The issuer responds with an `issue`: a new batch of the same credential, with the same status and expiry. It generates no new record, because it is the same credential.
+3. **`close`:** an optional reason; `erase` (true), if the person asks for the erasure of their data; and `revoke` (true), if their keys may be in someone else's hands. The entity is responsible for the `relationship.ended` record. If the person closes, the entity confirms with an `ack` that carries the receipt. If the entity closes, the receipt goes in the `close` itself. With `erase`, the entity MUST delete the salts of the records of that relationship, except those the law obliges it to keep ([network, 7.4](../framework/network.md)). With `revoke`, the entity MUST revoke the credentials and token permissions it issued in that relationship, with their `credential.revoked` or `token.revoked` records, whose receipts go in the same `ack` ([incidents, 4](../framework/incidents.md)).
+4. **`mailbox-change`:** the new mailbox, written like `mailbox`, and the moment from which it applies. The old mailbox is kept until it is empty, for 30 days at most.
+5. **`refill`:** which credential is being refilled (a reference to the original issuance) and 10 new public holder keys, with their `holder_key_storage`. The issuer responds with an `issue`: a new batch of the same credential, with the same status and expiry. It generates no new record, because it is the same credential.
 
 ### Fields of the token messages
 
 1. **`token-request`** (wallet → bank): the merchant (its did:keri), the bank credential the person chose and, if the person wishes, an end date for the permission. The bank responds with an `issue` that carries the token, the receipt of `token.issued` and a reference to the permission.
 2. **Delivery to the merchant:** no new message. The wallet sends the token inside the `request` with which it answers the merchant's request for a means of payment. The token travels **without a Key Binding JWT**, because its holder is the merchant, and the nonce does not apply to it. The merchant MUST check the bank's signature, that the type is the token type, that `cnf` is its own did:keri and that it is not revoked. Possession is proven when collecting: `token-redeem` is signed by the merchant's did:keri. Other credentials in the same `request` keep their Key Binding JWT with the nonce.
 3. **`token-revoke`** (wallet → bank): the reference to the permission. The bank confirms with an `ack` that carries the receipt of `token.revoked`.
-4. **`token-renew`** (merchant → bank): the current token. The bank responds with an `issue` carrying the new token. If the permission is no longer in force, it responds with a problem report `credential_revoked`.
+4. **`token-renew`** (merchant → bank): the current token. The bank responds with an `issue` carrying the new token and the receipt of `token.issued`. If the permission is no longer in force, it responds with a problem report `credential_revoked`.
 5. **`token-redeem`** (merchant → bank): the token, the amount and the concept of the charge. The bank responds with a `result` and the receipt of `token.redeemed`, or rejects it with `request_rejected`. How the payment is executed is the bank's business (P10). No nonce is needed: the message is signed by the merchant's did:keri, and the bank MUST reject a message it has already received (same `id`).
 
 ### Fields of `revoke-notice`
@@ -494,7 +501,7 @@ The reference to the incident notice published on the network and the list of is
 
 Console sign-in uses the out-of-band `presentation-request` and `request` messages of the exchange, with the additional fields of the console's session key and temporary mailbox.
 
-Standard DIDComm v2 messages are also used: **problem report** (errors, with the codes in [interface, section 9](../interface/index.md)), **Discover Features 2.0** and **Out-of-Band** (invitations). A rejection is sent as a problem report with the code `request_rejected`.
+Standard DIDComm v2 messages are also used: **problem report** (errors, with the codes in [interface, section 9](../interface/index.md)) and **Discover Features 2.0**. A rejection is sent as a problem report with the code `request_rejected`.
 
 ## Security and privacy considerations
 

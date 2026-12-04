@@ -6,7 +6,7 @@ sidebar:
 
 Register of the points where Almena's design meets regulation, as [vision, 5.3](vision.md) asks: what the rule says, what Almena does and why. It is informative and **is not legal advice**: every entry must be reviewed by experts before the specification is published.
 
-Almena is global. This version covers the two European frameworks that most affect its design; other regions are added as they are analysed (section 5).
+Almena is global. This version covers the three European frameworks that most affect its design (GDPR, eIDAS 2 and PSD2); other regions are added as they are analysed (section 4).
 
 **Status of each entry:** *aligned* (the design already complies), *accepted divergence* (Almena deliberately does something else, with a justification and an exit path) or *pending review* (needs an expert opinion).
 
@@ -30,9 +30,9 @@ Almena is global. This version covers the two European frameworks that most affe
 | E-02 | EUDI wallets are certified by the Member States and are the only ones that can hold the PID (person identification data). | An Almena wallet is not an EUDI wallet. It does not replace it: it can coexist with it on the same phone. | Accepted divergence |
 | E-03 | Issuers and relying parties are registered and listed in trusted lists, with X.509 certificates. | Almena Trust verifies an entity's legal identity and domain; entities use did:keri. Almena Trust is not a qualified trust service provider. | Accepted divergence. Exit path: an entity can link its did:keri with its X.509 certificate in a credential. |
 | E-04 | Relying parties register what data they will ask for and for what. | Each form declares the data and its purpose, publicly and signed. It is not an official register. | Partly aligned |
-| E-05 | A high level of assurance requires certified secure hardware for the holder keys. | The secure chip is the norm; without one, an encrypted software store is allowed, with a warning, and the attestation says so so that the verifier decides ([client](../client/index.md)). | Accepted divergence |
+| E-05 | A high level of assurance requires certified secure hardware for the holder keys. | The secure chip is the norm; without one, an encrypted software store is allowed, with a warning. The wallet declares where the keys are, the issuer writes it in each copy and the verifier decides; it is a declaration, not a certified proof ([client](../client/index.md)). | Accepted divergence |
 | E-06 | The cryptographic algorithms of the architecture (ARF) are classical. | Composite post-quantum signatures (ML-DSA-65 + ES256) and hybrid encryption. An EUDI verifier does not understand the composite signature. | Accepted divergence. Exit path: issuing with ES256 alone where interoperability requires it ([cryptography](../cryptography/index.md)). |
-| E-07 | Unlinkability through batches of single-use credentials. | The same: batches of copies ([vision, 5.2](vision.md)). | Aligned |
+| E-07 | Unlinkability through batches of single-use credentials. | Batches of copies, which share their position in the revocation list ([vision, 5.2](vision.md)). | Partly aligned |
 
 ## 3. Payments (EU PSD2)
 

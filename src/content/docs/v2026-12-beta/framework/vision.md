@@ -37,7 +37,7 @@ In the future there **may be more** verification entities. When there are, their
 
 - It **verifies** the entity's **legal identity** (commercial register or tax identifier) and that it **controls its web domain**.
 - It **does not verify** how an entity produces its credentials or how it checks the information it issues. That is up to each entity and the rules that apply to it.
-- It **revokes** its attestation, with its own revocation list on the network, only if the identity data was false, if the entity ceases to exist or if the entity commits fraud against the network itself (for example, a duplicity in its records or in its KEL).
+- It **revokes** its attestation, with its own revocation list on the network, only if the identity data was false, if the entity ceases to exist, if it loses control of its identity ([incidents, 3](incidents.md)) or if it commits fraud against the network itself (for example, a duplicity in its records or in its KEL).
 - Misuse of data by an entity is not arbitrated by Almena: it is a matter between the person and the entity, and for the competent authorities.
 
 At the request of developers, Almena Trust also issues **conformance credentials** for node and wallet implementations (see [conformance](conformance.md)).
@@ -130,9 +130,9 @@ flowchart TB
 - An **entity** is a **logical** element of the platform: an identity (its DID) with its managing users, its relationships and its credentials.
 - A **node** is a **physical** element of the network: running software that contributes resources. It is run by an *operator*, which may be an entity, a person or any organization.
 - **Node and entity are decoupled.** A node does not belong to an entity: it offers the services its operator configures. Persons and entities receive their messages at **mediators** randomly assigned to them when they sign up.
-- **Entity node.** Every entity has at least one entity node: a node bound to it, with M-of-N authorization in its KEL, that acts on its behalf. It keeps its keys for daily use and is the only way into its **entity store**, where its decrypted messages and data live; the node may be the store itself or access one under the entity's control. None of that goes to the network. It does not change the node's identity and has nothing to do with what it contributes to the network ([network, 6.4](network.md)).
+- **Entity node.** Every entity has at least one entity node: a node bound to it, with M-of-N authorization in its configuration, that acts on its behalf. It keeps its keys for daily use and is the only way into its **entity store**, where its decrypted messages and data live; the node may be the store itself or access one under the entity's control. None of that goes to the network. It does not change the node's identity and has nothing to do with what it contributes to the network ([network, 6.4](network.md)).
 
-> **Mediator assignment.** At sign-up, each person and each entity is assigned **3 Mediator Nodes at random** from all those available. In v2026-12-beta they are not changed by choice; one is only replaced automatically if it disappears. Nobody needs to run a node of their own. An entity's mediators are declared with signed authorizations of the KERI `mailbox` role and discovered through OOBI; a person's are only sent to the other party inside each relationship (first message and `mailbox-change`) ([network, 6.1](network.md)).
+> **Mediator assignment.** At sign-up, each person and each entity is assigned **3 Mediator Nodes at random** from all those available. In v2026-12-beta they are not changed by choice; one is only replaced automatically if it disappears. No person or entity needs to run a Mediator Node of their own. An entity's mediators are declared in its configuration, approved with M of N; a person's are only sent to the other party inside each relationship (first message and `mailbox-change`) ([network, 6.1](network.md)).
 
 - **The logical and the physical.** The platform's information (public DID documents, records) **lives on the network** and does not depend on a particular node. Other resources, such as **messaging mailboxes**, are physical: they exist on a particular node and depend on that node being operational. That is why each person and each entity is assigned 3 mediators, and the wallet or the entity node automatically replaces any that disappears ([network, 6.1](network.md)).
 
@@ -147,7 +147,7 @@ Each participant has its own identity, based on *decentralized identifiers* (DID
 
 An entity does not act alone: it is **managed by users** (natural persons) who sign, each with their own key, the operations they perform on the entity's behalf. Each operation of an entity is thus attributed to whoever signed it, which provides traceability.
 
-**Manager keys.** Each manager has, on each of their mobile devices, their own key for the entity in the hardware store of their wallet, which is never synchronized. These are the entity's KERI rotation keys: they never go to a node or to the console. Each entity configures its approval flow (a single manager or joint signatures, with the number it decides). The M-of-N threshold uses weights so that each manager counts as a single vote, and adding a device requires another manager's approval. If a manager loses a device, the others remove its key; an offline backup key is also recommended ([client](../client/index.md)).
+**Manager keys.** Each manager has, on their mobile device, their own key for the entity in the hardware store of their wallet, which is never synchronized. These are the entity's KERI rotation keys: they never go to a node or to the console. Each entity configures its approval flow (a single manager or joint signatures, with the number it decides). Each manager has a single key and counts as one vote in the M-of-N threshold, and changing device follows the entity's approval flow. If a manager loses their device, the others remove its key; if they cannot reach the threshold, for example because the entity has a single manager, the entity recovers control with its **backup key**, a printed sheet that the console generates at sign-up ([client](../client/index.md)).
 
 **Management from the entity console.** An entity is managed from the **entity console**, a stateless desktop client. A manager signs in with a QR code from their wallet, presenting the **manager credential** the entity issued them; their account is their identity in their wallet. From the console, entities are **created** (*onboarding*), forms are designed and published, managers and nodes are administered and operations are prepared. Every approval is signed by the manager in their wallet, and the entity requires an M-of-N threshold through KERI (see 5.2). No centralized resource or management database is needed (see [client](../client/index.md)).
 
@@ -206,7 +206,7 @@ An illustrative scenario, with fictitious names, of what a small part of the net
 ```mermaid title="A day in the Almena universe (1/4): mailboxes and notices"
 flowchart TB
     ANA("Ana<br/>wallet on her phone"):::wallet
-    LUIS("Luis<br/>wallet on phone and tablet"):::wallet
+    LUIS("Luis<br/>wallet on his phone"):::wallet
     MED1["Mediator Node<br/>(hosting company)"]:::mediator
     MED2["Mediator Node<br/>(volunteer)"]:::mediator
     CNODE["Riverside City Council<br/>entity node, also a Mediator Node"]:::entity
@@ -221,7 +221,7 @@ flowchart TB
 ```mermaid title="A day in the Almena universe (2/4): what persons do with entities"
 flowchart TB
     ANA("Ana<br/>wallet on her phone"):::wallet
-    LUIS("Luis<br/>wallet on phone and tablet"):::wallet
+    LUIS("Luis<br/>wallet on his phone"):::wallet
     KN1["Northbank<br/>entity node A"]:::entity
     BNODE["Corner Bookshop<br/>entity node"]:::entity
     CNODE["Riverside City Council<br/>entity node"]:::entity
@@ -279,7 +279,7 @@ flowchart TB
 
 | What you see | What it shows |
 |---|---|
-| **Ana, Luis, Marta and Bea** | Persons with the wallet on their phone. Marta and Bea are also managers of an entity: they sign in to its console with a QR code and approve from their own wallet. Luis uses his wallet on two devices. |
+| **Ana, Luis, Marta and Bea** | Persons with the wallet on their phone. Marta and Bea are also managers of an entity: they sign in to its console with a QR code and approve from their own wallet. |
 | **Corner Bookshop** | A small entity: a laptop with the console and a single entity node in the back office, which cannot receive connections from the internet and goes out through a Relay Node. It receives payment tokens and redeems them at the bank. |
 | **Northbank** | A large entity: several consoles and two entity nodes sharing an entity store, so that it does not stop if one fails. It issues account credentials and payment tokens. |
 | **Riverside City Council** | An entity whose node is also a Mediator Node for anyone: being an entity node and contributing to the network are independent. |
@@ -354,27 +354,27 @@ Whenever possible, standards already defined by the major bodies are used, with 
 **Identifiers:**
 
 - **Entities: KERI** (*Key Event Receipt Infrastructure*), exposed as **`did:keri`**. Each entity, including Almena Trust, has a self-certifying identifier (AID) and a chained, signed key event log (KEL). It provides:
-  - **Pre-rotation:** the entity commits in advance to the next key, so that theft of the current key does not allow taking control.
+  - **Pre-rotation:** the entity commits in advance to the next key, so that exposure of the current key does not allow taking control. It does not protect against the theft of a device that holds both; for that there are the other managers and the backup key, kept offline ([client](../client/index.md)).
   - **M-of-N multi-signature threshold:** several keys from several managers (keys in the hardware store of each manager's wallet) control the identity.
   - **Protection against a quantum computer:** since the next keys are only published as a digest, a quantum computer cannot deduce them and take control of the identity.
-  - **Witnesses:** network nodes that receive, sign and store the KEL. In Almena, witnesses are custodian nodes.
-  - **Watchers and duplicity detection:** whoever observes the KEL detects whether an entity presents two different histories.
+  - **Without witnesses:** KERI allows identifiers without witnesses, and Almena uses it that way. The KEL is stored like any other data, on custodian nodes assigned by the network ([network, 1.2](network.md)).
+  - **Duplicity detection:** the custodians of the KEL and the Archive Nodes keep the first version they see of each event and any other version signed by the entity, so an entity that presents two different histories is exposed.
 - **Persons (pairwise): did:peer:4**. The DID document is exchanged only between the two parties, as F2 requires, and is native to DIDComm v2.
 - KERI is used **only for identifiers and key management**. Credentials remain **SD-JWT VC** and messaging **DIDComm v2**. **Discarded:** ACDC, KERI's native credential format.
 
 > **Known frictions.**
 > - **CESR:** KERI uses its own encoding (CESR), different from JOSE/JWT, which is the one used by SD-JWT VC and DIDComm. Both have to coexist.
 > - **Exposure as a DID:** the AID is expressed as **`did:keri`**. `did:webs` is discarded because it depends on DNS. Since `did:keri` is still a draft, Almena will fix its profile in its own standard.
-> - **P-256:** support for P-256 (ECDSA secp256r1) in CESR and in libraries must be confirmed, because it is the ES256 curve and the one supported by devices' hardware key stores. CESR already defines codes for ML-DSA keys and signatures.
+> - **P-256:** CESR defines codes for P-256 (ECDSA secp256r1) keys and signatures, which matters because it is the ES256 curve and the one supported by devices' hardware key stores. CESR does not yet define codes for ML-DSA, so for now the KEL only carries P-256 keys ([cryptography, 4](../cryptography/index.md)).
 
 **Credential format:**
 
 - **SD-JWT VC** signed with **ES256** (curve **P-256**), compatible with devices' secure storage, or with the composite **ML-DSA-65 + ES256** signature according to [cryptography, 4](../cryptography/index.md). It covers exposure levels 1 and 2 (full credential and selective disclosure).
 - **Predicates** (level 3) through **boolean claims precomputed by the issuer** (for example `age_over_18`, in the style of mDLs).
-- **Unlinkability** through **batches of single-use credentials**: the wallet uses a different credential in each presentation.
+- **Unlinkability** through **batches of single-use credentials**: the wallet uses a different credential in each presentation, so that they cannot be linked by the key or the signature. The copies of a credential share their position in the revocation list and their dates, so verifiers who pool what they received could tell that they come from the same credential. This is accepted for simplicity.
 - **BBS signatures: future evolution.** The current version keeps batches of copies. BBS would make presentations unlinkable even if the issuer and the verifier collude, and would remove the need for batches. It is not adopted yet because its standard is not final and devices' secure hardware does not support it today. It SHOULD be reconsidered when both conditions change (P9). BBS is also not post-quantum: its proofs keep their privacy even against a quantum computer, but its signatures could be forged, so it could only be adopted together with a post-quantum signature.
-- **IETF SD-JWT VC, not the W3C VC 2.0 model.** Credentials use the media type `application/dc+sd-jwt`. The `iss` claim is the issuer's did:keri and the `kid` identifies a key that is current according to its KEL.
-- **Holder binding.** A person's credential is bound to a holder key specific to each copy (`cnf`), not to the relationship's did:peer. It is issued in batches of 10 single-use copies and presented with a Key Binding JWT with the verifier's `nonce` and audience. The keys live in the device's secure chip and are not synchronized ([client](../client/index.md)). An entity's credential is bound to a key of its did:keri, without batches, and a manager credential is issued in a single copy per device.
+- **IETF SD-JWT VC, not the W3C VC 2.0 model.** Credentials use the media type `application/dc+sd-jwt`. The `iss` claim is the issuer's did:keri and the `kid` identifies its issuing key in the entity configuration ([network, 6.4.2](network.md)).
+- **Holder binding.** A person's credential is bound to a holder key specific to each copy (`cnf`), not to the relationship's did:peer. It is issued in batches of 10 single-use copies and presented with a Key Binding JWT with the verifier's `nonce` and audience. The keys live in the device's secure chip and are not synchronized ([client](../client/index.md)). An entity's credential is bound to a key of its did:keri, without batches, and a manager credential is issued in a single copy.
 - **Type metadata (`vct`).** Each credential type publishes its metadata: schema and presentation texts in several languages. They solve presentation translations and fit with [forms](../protocols/index.md). The metadata of the types defined by **Almena** (entity identity credential and conformance credential) are part of its published standard. Each **entity** defines and publishes on the network its own types and forms (it provisions itself); their content is its own business (P10).
 - **Revocation.** IETF *Token Status List* is used. The list is published as **network content** (k custodians, locatable through the DHT), signed with the entity's issuing key. Each credential carries in `status` the reference to its list and its position. Whoever verifies queries it at any node, without the entity knowing which credential is being checked.
 

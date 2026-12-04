@@ -41,7 +41,15 @@ Las operaciones relevantes entre participantes se registran en la red, de forma 
 
 El anonimato protege a las **personas físicas**. Las entidades son públicas por diseño: su DID document es público y su identidad no necesita protegerse.
 
-*En la práctica:* ningún identificador, registro o mensaje MUST permitir a nadie fuera de la relación, ni siquiera a un nodo, vincular datos con la persona o relacionar dos relaciones suyas.
+F2 trata de **datos**, no de la red:
+
+| Parte | Qué cubre |
+|---|---|
+| **Garantía** | Los identificadores, los registros, las credenciales y el contenido de los mensajes MUST NOT permitir a nadie fuera de la relación, ni siquiera a un nodo, vincular datos con la persona o relacionar dos relaciones suyas. |
+| **Metadatos de red** | La dirección IP, las horas, qué buzones recoge una wallet y el servicio de push se mitigan donde sale barato (3 mediadores al azar, conexiones separadas, recogida a horas distintas, [interfaz, 11](../interface/index.md)). El riesgo que queda está documentado ([modelo de amenazas](threat-model.md)) y nunca justifica requisitos duros. |
+| **Excepción aceptada** | Las copias de un lote comparten su posición en la lista de revocación, así que dos entidades que junten lo recibido podrían relacionar dos presentaciones ([visión, 5.2](vision.md)). |
+
+*En la práctica:* un diseño que deja vincular datos fuera de la relación rompe F2; uno que solo deja metadatos de red lo documenta y lo mitiga donde sale barato.
 
 ### F3. Seguridad y no replicación de datos
 
@@ -75,7 +83,7 @@ El cliente, y en especial la experiencia de la **persona usuaria**, MUST poder u
 
 ### P3. Separación entre nodo y cliente
 
-El nodo y el cliente solo se conocen a través de la *interfaz nodo–cliente*. Ninguno depende de cómo está construido el otro. Las claves y los datos privados de una persona viven solo en su wallet, nunca en un nodo. Una entidad tiene **uno o varios nodos de entidad**, que actúan en su nombre con la autorización de sus gestores (M de N en el KEL): guardan sus claves de uso diario y son la única vía a su almacén. La consola de entidad no guarda nada y trabaja a través de esos nodos; las claves de rotación de los gestores se quedan en sus wallets.
+El nodo y el cliente solo se conocen a través de la *interfaz nodo–cliente*. Ninguno depende de cómo está construido el otro. Las claves y los datos privados de una persona viven solo en su wallet, nunca en un nodo. Una entidad tiene **uno o varios nodos de entidad**, que actúan en su nombre con la autorización de sus gestores (M de N, en la configuración de la entidad): guardan sus claves de uso diario y son la única vía a su almacén. La consola de entidad no guarda nada y trabaja a través de esos nodos; las claves de rotación de los gestores se quedan en sus wallets.
 
 *En la práctica:* si para implementar un cliente hay que leer la especificación del nodo, la interfaz está incompleta.
 

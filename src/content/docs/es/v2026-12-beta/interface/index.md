@@ -43,7 +43,7 @@ Normalmente **inicia la relación el holder**, porque necesita una credencial pa
 5. **Crear la relación.** La wallet MUST derivar el **did:peer:4 para esta entidad** a partir de la semilla y del did:keri de la entidad ([criptografía, 5](../cryptography/index.md)), y pedir su buzón a sus propios mediadores con Coordinate Mediation 3.0. El documento del did:peer:4 contiene solo claves; el buzón se envía en el primer mensaje y se actualiza con `mailbox-change` ([protocolos](../protocols/index.md)).
 6. **Enviar la solicitud**, cifrada para la entidad y citando la versión exacta del formulario.
 
-Cuando es la entidad quien da el primer paso, usa una invitación fuera de banda (OOBI) que lleva su did:keri; a partir de ahí el proceso sigue igual desde el paso 2. En un mostrador es al revés: la persona muestra un QR y la entidad escribe primero ([protocolos](../protocols/index.md)).
+Cuando es la entidad quien da el primer paso, usa un enlace `almena://invite` que lleva su did:keri ([registros, 7](../framework/registries.md)); a partir de ahí el proceso sigue igual desde el paso 2. En un mostrador es al revés: la persona muestra un QR y la entidad escribe primero ([protocolos](../protocols/index.md)).
 
 ## 4. Recogida de mensajes
 
@@ -85,20 +85,24 @@ sequenceDiagram
 - La wallet MAY consultar información de la red (DID documents de entidades, verificaciones, registros) a **cualquier gateway**.
 - La wallet MUST traer una **lista de arranque** con gateways de varios operadores, SHOULD actualizarla desde el directorio de nodos y SHOULD repartir las consultas y cambiar de gateway si uno falla (ver [la red, 8](../framework/network.md)).
 - La consulta es **REST sobre HTTPS** al estilo de la resolución HTTP de DID (DIF DID Resolution), por ejemplo `GET /1.0/identifiers/{did}`.
+- **URL base.** Las rutas cuelgan de la URL de lectura que cada nodo declara en el directorio de nodos ([la red, 8.1](../framework/network.md)). Para un nodo tras un Relay Node es la dirección que le da el relay, por ejemplo `https://relay.example.org/n/<AID>/1.0/identifiers/{did}` ([la red, 6.3](../framework/network.md)).
 - **Rutas.** Todo nodo MUST ofrecer estas rutas de solo lectura:
 
 | Ruta | Devuelve |
 |---|---|
-| `GET /1.0/identifiers/{did}` | El DID document de una entidad, con su KEL. |
+| `GET /1.0/identifiers/{did}` | El DID document de una entidad, con el KEL y la configuración vigente con los que se construye y, si la hay, la prueba de duplicidad ([la red, 1.2 y 6.4.2](../framework/network.md)). |
 | `GET /1.0/directory?q=…` | Resultados de búsqueda en el directorio de entidades. La resuelve un Archive Node; los demás nodos la reenvían. |
 | `GET /1.0/directory/{did}` | La entrada de una entidad en el directorio. |
 | `GET /1.0/trust/{did}` | Las credenciales de Almena Trust sobre esa entidad. |
-| `GET /1.0/forms/{did}/{formId}/{version}` | Un formulario concreto. |
-| `GET /1.0/status/{listId}` | Una lista de revocación (*Token Status List*). |
-| `GET /1.0/records/{did}/{hash}` | Un registro de actividad. |
+| `GET /1.0/forms/{hash}` | Una versión de un formulario, por su hash en la red ([la red, 1.1](../framework/network.md)). |
+| `GET /1.0/status/{AID}/{número}` | Una lista de revocación (*Token Status List*) de un emisor, su versión más reciente ([la red, 1.2](../framework/network.md)). |
+| `GET /1.0/vct/{vct}` | Los metadatos de un tipo de credencial, su versión más reciente. |
+| `GET /1.0/records/{did}/{hash}` | Un registro de actividad, con los acuses de sus custodios (que muestran si llegó tarde). |
 | `GET /1.0/info` | Las versiones que soporta el nodo y su funcionalidad complementaria (sección 8). |
-| `GET /1.0/nodes` | El directorio de nodos, incluidos los Mediator Nodes para la asignación al azar. |
+| `GET /1.0/nodes` | El directorio de nodos, incluidos los Mediator Nodes para la asignación al azar. Cada ficha llega con los primeros acuses de sus custodios y las evidencias sobre ese nodo ([la red, 6.2.2 y 8.1](../framework/network.md)). |
 
+- **De una referencia a una ruta.** Las credenciales y los enlaces citan los datos de la red por su hash o por su nombre ([la red, 1.2](../framework/network.md)), y la wallet los convierte en una ruta: el hash de un formulario va a `forms/{hash}`; el `status.uri` de una credencial, `urn:almena:data:status-list:1:<AID>:<número>`, va a `status/{AID}/{número}`; y un `vct` va a `vct/{vct}`, codificado para URL.
+- **Publicación de un registro.** Como única excepción a la solo lectura, todo nodo MUST aceptar `POST /1.0/records` con un registro de actividad firmado por una entidad, entregarlo a sus custodios y devolver sus acuses o el rechazo con su motivo. La wallet lo usa para publicar un recibo que la entidad no publicó ([la red, 7.1](../framework/network.md)).
 - Las auditorías internas de las entidades y los buzones **no** tienen ruta pública.
 - La wallet MUST verificar lo que recibe, por hash y por firma (ver [la red, 1.1](../framework/network.md)). No confía en el nodo que responde.
 
@@ -107,7 +111,7 @@ sequenceDiagram
 Una wallet en un móvil no siempre está conectada. Para despertarla hace falta un aviso del sistema operativo. Esa dependencia externa está **aceptada** (ver [visión, 2.9](../framework/vision.md)), limitada a despertar a la wallet.
 
 - El aviso lo envía el **servicio de push de la wallet**, operado por **quien publica esa wallet** con un Almena Push Node ([la red, 6](../framework/network.md)).
-- Al pedir el buzón, la wallet MAY declarar una **URL de push**. Se RECOMIENDA (SHOULD) que sea una **URL opaca y única para cada relación**, al estilo de Web Push ([RFC 8030](https://www.rfc-editor.org/rfc/rfc8030)), que ya identifica el destino sin revelar nada más.
+- Al pedir el buzón, la wallet MAY declarar una **URL de push**, que SHOULD ser una **URL opaca y única para cada relación**, al estilo de Web Push ([RFC 8030](https://www.rfc-editor.org/rfc/rfc8030)), que ya identifica el destino sin revelar nada más.
 - La wallet MUST declarar solo URLs de servicios de push de **su propio publicador**.
 - La URL de push solo la conocen los **mediadores de la persona**. Cuando llega un mensaje al buzón, el mediador SHOULD enviar un aviso a esa URL.
 - La entidad **no ve la URL de push** ni sabe qué wallet usa la persona.
@@ -148,24 +152,25 @@ Wallet y nodo anuncian la versión y las capacidades que soportan (principio P9)
 | `token_not_for_holder` | El token no pertenece a quien lo presenta. |
 | `request_rejected` | La entidad rechaza la solicitud; MAY incluir un motivo. |
 | `unauthorized` | No hay una sesión de consola válida para la operación pedida. |
+| `outdated_version` | Ya hay una versión más reciente de ese dato ([la red, 1.2](../framework/network.md)). |
 
 ## 10. Consola de entidad y nodo de entidad
 
 La consola no guarda estado ([cliente](../client/index.md)): no guarda claves ni datos y trabaja a través de la **interfaz de gestión** que ofrece todo nodo de entidad.
 
-1. **Encontrar los nodos.** La consola resuelve el did:keri de la entidad, lee en su KEL qué nodos tiene vinculados y obtiene sus direcciones del directorio de nodos ([la red, 8.1](../framework/network.md)). A un nodo detrás de un Relay Node se llega a través de él.
+1. **Encontrar los nodos.** La consola resuelve el did:keri de la entidad, lee en su configuración qué nodos tiene vinculados y obtiene sus direcciones del directorio de nodos ([la red, 8.1](../framework/network.md)). A un nodo detrás de un Relay Node se llega en la dirección que le da el relay ([la red, 6.3](../framework/network.md)). Un nodo que aún no está vinculado se encuentra por el AID de su **código de vinculación** ([registros, 7](../framework/registries.md)), que su operador da a quien crea la entidad o añade el nodo.
 2. **Inicio de sesión.** El QR de inicio de sesión lleva la clave de sesión efímera de la consola y un **buzón temporal**, que la consola pide a un Mediator Node elegido al azar y abandona al terminar la sesión. La wallet entrega ahí la presentación de la credencial de gestor ([protocolos](../protocols/index.md)).
-3. **Sesión.** La consola presenta esa presentación al nodo de entidad, que MUST comprobarla (firma de la entidad, no revocada, `nonce`, audiencia) y abre una sesión ligada a la clave de sesión de la consola. Cada petición de la consola MUST ir firmada con esa clave.
-4. **Transporte.** HTTPS para las peticiones y WebSocket sobre TLS para los cambios en vivo, cifrado de extremo a extremo entre la consola y el nodo, también a través de un Relay Node. El acuerdo de claves MUST ser híbrido, ML-KEM-768 con X25519 o P-256 ([criptografía](../cryptography/index.md)).
+3. **Sesión.** La consola presenta esa presentación al nodo de entidad, que MUST comprobarla (firma de la entidad, no revocada, `nonce`, audiencia) y abre una sesión ligada a la clave de sesión de la consola. Cada petición de la consola MUST ir firmada con esa clave. En el **modo de recuperación** de la consola ([cliente](../client/index.md)) no hay presentación: el nodo MUST aceptar en esa sesión solo una rotación de recuperación válida en el KEL de la entidad. **Vincular un nodo.** Para vincular un nodo que aún no lo está (en el **modo de creación**, o un nodo nuevo para una entidad existente), la consola presenta además el código de vinculación del nodo, que es el consentimiento de su operador; en el modo de creación es lo único que presenta. El nodo MUST aceptar cada código una sola vez y solo mientras no esté vinculado a ninguna entidad ([la red, 6.4](../framework/network.md)). Si la entidad exige aprobación para abrir sesiones ([cliente](../client/index.md)), el nodo solo abre la sesión cuando llega esa aprobación, y si no, responde `request_rejected`.
+4. **Transporte.** HTTPS para las peticiones y WebSocket sobre TLS para los cambios en vivo, cifrado de extremo a extremo entre la consola y el nodo, también a través de un Relay Node. El acuerdo de claves MUST ser híbrido, ML-KEM-768 con P-256 ([criptografía, 3](../cryptography/index.md)).
 5. **Qué permite.** Leer los datos de la entidad y **preparar** operaciones. El nodo MUST NOT ejecutar una operación que requiera aprobación hasta tener las firmas de los gestores, que pide a sus wallets ([protocolos](../protocols/index.md)).
 6. **Rutas.** Las rutas de gestión llevan la versión, como las de lectura (sección 8), y **no** tienen acceso público: sin una sesión válida el nodo responde `unauthorized`.
-7. **Varios nodos.** La consola habla con el nodo **activo** de la entidad ([la red, 6.4.1](../framework/network.md)). Si no responde, prueba el siguiente en el orden de vinculación.
+7. **Varios nodos.** La consola MAY usar cualquiera de los nodos vinculados de la entidad que responda; si uno no responde, prueba con otro. Cómo se coordinan los nodos entre sí es interno de la entidad ([la red, 6.4.1](../framework/network.md)).
 
 ## 11. Consideraciones de seguridad y privacidad
 
 - **Contenido.** El nodo no puede leer los mensajes (cifrado de extremo a extremo).
 - **Metadatos en el mediador de la persona.** Ve cuándo y cuánto se usa cada buzón, y la dirección IP de la wallet. No ve el contenido, pero sí qué buzones recoge la misma wallet, así que podría enlazar las relaciones que aloja. Para limitarlo, la persona aloja cada relación en uno solo de sus 3 mediadores, elegido al azar ([la red, 6.1](../framework/network.md)).
-- **Varias relaciones en un mismo nodo mediador.** Un nodo mediador puede servir a varias entidades. Si la wallet recoge los buzones de dos relaciones desde la misma IP y a la vez, ese nodo podría deducir que los dos did:peer son de la misma persona, lo que rompería F2. Por eso la wallet MUST usar una **conexión separada por buzón** y SHOULD NOT sincronizar en el tiempo la recogida de buzones distintos (por ejemplo, con retrasos aleatorios). El anonimato frente a la red (por ejemplo, con un relé de red) queda fuera de la v2026-12-beta.
+- **Varias relaciones en un mismo nodo mediador.** Un nodo mediador puede servir a varias entidades. Si la wallet recoge los buzones de dos relaciones desde la misma IP y a la vez, ese nodo podría deducir que los dos did:peer son de la misma persona. Son metadatos de red, que F2 pide mitigar donde sale barato ([principios, F2](../framework/principles.md)). Por eso la wallet MUST usar una **conexión separada por buzón** y SHOULD NOT sincronizar en el tiempo la recogida de buzones distintos (por ejemplo, con retrasos aleatorios). El anonimato frente a la red (por ejemplo, con un relé de red) queda fuera de la v2026-12-beta.
 - **Lectura de la red.** El nodo consultado sabe qué DIDs de entidad se consultan. La wallet SHOULD repartir las consultas entre nodos o usar caché para no revelar con qué entidades se relaciona.
 - **Push.** Una URL de push opaca y distinta por relación impide que dos entidades correlacionen a la persona por ella. El servicio de push sí sabe que esa wallet tiene varias relaciones y cuándo recibe mensajes, pero no con quién ni qué. Esa confianza la deposita la persona al elegir la wallet.
 - **Ordenador cuántico.** El contenido de los mensajes usa cifrado híbrido, así que guardarlo ahora no permite descifrarlo después. Las excepciones son el primer mensaje en el mostrador y la presentación del inicio de sesión, que no llevan nada secreto ([criptografía](../cryptography/index.md)).

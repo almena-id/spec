@@ -26,7 +26,9 @@ Whoever implements a client only needs to read `framework/`, `cryptography/`, `i
 ## Repository structure
 
 ```
-framework/ What is common to everything: vision, principles, network, conformance, glossary, use cases, registries and threat model
+framework/ What is common to everything: vision, principles, network, conformance,
+           glossary, use cases, registries, threat model, incidents, regulation,
+           person life cycle, governance and references
 interface/ Transport between node and client
 protocols/ Messages between participants (persons and entities)
 cryptography/ Algorithms, encryption, signatures and key inventory

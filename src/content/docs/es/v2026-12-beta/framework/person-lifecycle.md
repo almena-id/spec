@@ -9,7 +9,7 @@ Qué ocurre cuando una persona se da de baja de Almena, cuando es menor, cuando 
 ## 1. Baja
 
 1. No hay **ninguna cuenta central** que borrar: lo que la persona tiene en Almena es su wallet y sus relaciones.
-2. La wallet MUST permitir a la persona **cerrar todas sus relaciones de una vez**. Envía un `close` a cada entidad, que registra `relationship.ended` ([protocolos](../protocols/index.md)).
+2. La wallet MUST permitir a la persona **cerrar todas sus relaciones de una vez**. Envía un `close` a cada entidad, con `erase` si la persona pide la supresión de sus datos, y cada entidad registra `relationship.ended` ([protocolos](../protocols/index.md)).
 3. Después la wallet borra la semilla, las credenciales y las **sales** de los recibos. Sin las sales, los registros de la persona en la red quedan anónimos ([la red, 7.4](network.md)).
 4. Lo que cada entidad deba conservar por ley es responsabilidad suya.
 

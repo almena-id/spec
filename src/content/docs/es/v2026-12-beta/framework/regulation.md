@@ -6,7 +6,7 @@ sidebar:
 
 Registro de los puntos en los que el diseño de Almena se encuentra con la regulación, como pide [visión, 5.3](vision.md): qué dice la norma, qué hace Almena y por qué. Es informativo y **no es asesoramiento jurídico**: cada entrada debe revisarla un experto antes de publicar la especificación.
 
-Almena es global. Esta versión cubre los dos marcos europeos que más afectan a su diseño; otras regiones se añaden a medida que se analizan (sección 4).
+Almena es global. Esta versión cubre los tres marcos europeos que más afectan a su diseño (RGPD, eIDAS 2 y PSD2); otras regiones se añaden a medida que se analizan (sección 4).
 
 **Estado de cada entrada:** *alineado* (el diseño ya cumple), *divergencia aceptada* (Almena hace otra cosa a propósito, con una justificación y una vía de salida) o *pendiente de revisión* (necesita la opinión de un experto).
 
@@ -30,9 +30,9 @@ Almena es global. Esta versión cubre los dos marcos europeos que más afectan a
 | E-02 | Las carteras EUDI las certifican los Estados miembros y son las únicas que pueden guardar el PID (datos de identificación de la persona). | Una wallet de Almena no es una cartera EUDI. No la sustituye: puede convivir con ella en el mismo teléfono. | Divergencia aceptada |
 | E-03 | Emisores y partes usuarias se registran y figuran en listas de confianza, con certificados X.509. | Almena Trust verifica la identidad legal y el dominio de una entidad; las entidades usan did:keri. Almena Trust no es un prestador cualificado de servicios de confianza. | Divergencia aceptada. Vía de salida: una entidad puede ligar su did:keri con su certificado X.509 en una credencial. |
 | E-04 | Las partes usuarias registran qué datos pedirán y para qué. | Cada formulario declara los datos y su finalidad, de forma pública y firmada. No es un registro oficial. | Alineado en parte |
-| E-05 | Un nivel de garantía alto exige hardware seguro certificado para las claves de titular. | El chip seguro es la norma; sin él, se permite un almacén cifrado por software, con aviso, y la atestación lo indica para que decida el verificador ([cliente](../client/index.md)). | Divergencia aceptada |
+| E-05 | Un nivel de garantía alto exige hardware seguro certificado para las claves de titular. | El chip seguro es la norma; sin él, se permite un almacén cifrado por software, con aviso. La wallet declara dónde están las claves, el emisor lo escribe en cada copia y el verificador decide; es una declaración, no una prueba certificada ([cliente](../client/index.md)). | Divergencia aceptada |
 | E-06 | Los algoritmos criptográficos de la arquitectura (ARF) son clásicos. | Firmas compuestas poscuánticas (ML-DSA-65 + ES256) y cifrado híbrido. Un verificador EUDI no entiende la firma compuesta. | Divergencia aceptada. Vía de salida: emitir solo con ES256 donde la interoperabilidad lo exija ([criptografía](../cryptography/index.md)). |
-| E-07 | No vinculación mediante lotes de credenciales de un solo uso. | Lo mismo: lotes de copias ([visión, 5.2](vision.md)). | Alineado |
+| E-07 | No vinculación mediante lotes de credenciales de un solo uso. | Lotes de copias, que comparten su posición en la lista de revocación ([visión, 5.2](vision.md)). | Alineado en parte |
 
 ## 3. Pagos (PSD2 de la UE)
 

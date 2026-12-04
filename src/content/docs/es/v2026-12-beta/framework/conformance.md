@@ -29,7 +29,7 @@ flowchart TB
     end
     subgraph L3["Capa 3: mientras funciona (entre nodos)"]
         N1["Nodo"]:::base -- "vigila reloj, custodia,<br/>recursos y función" --> N2["Vecino"]:::base
-        N2 -- "incumple" --> E["Evidencia firmada"] --> K["Se anota; si se repite,<br/>exclusión por un tiempo creciente"]
+        N2 -- "incumple, con prueba" --> E["Evidencia firmada"] --> K["Se anota; si se repite,<br/>exclusión por un tiempo creciente"]
     end
 ```
 
@@ -52,9 +52,9 @@ Los nodos se vigilan entre sí mientras funcionan, al menos en lo que más afect
 
 - **Custodia:** que un custodio conserva realmente lo que tiene asignado.
 - **Reloj:** que su hora no se desvía de la del resto de la red.
-- **Recursos:** que los recursos que un nodo dice aportar (disponibilidad, ancho de banda, disco) son reales. Estas mediciones sirven para detectar incumplimientos y elegir custodios fiables, y serían la base de unas recompensas futuras ([la red, 9](network.md)).
+- **Recursos:** que los recursos que un nodo dice aportar (disponibilidad, ancho de banda, disco) son reales. Estas mediciones sirven para detectar incumplimientos y elegir bien donde hay elección (relays, gateways), y serían la base de unas recompensas futuras ([la red, 9](network.md)).
 
-Cuando un nodo detecta un incumplimiento, genera una **evidencia firmada** que otros pueden comprobar. Sus consecuencias están en la sección 3.
+Cuando un nodo detecta un incumplimiento que otros pueden comprobar (una respuesta falsa a un reto de almacenamiento, o dos mensajes firmados que se contradicen), genera una **evidencia firmada**. Lo que solo observa él (falta de respuesta, disponibilidad, reloj) no es una evidencia: solo afecta a sus propias elecciones, y si un custodio no responde, guarda su propia copia del dato ([la red, 9](network.md)). Las consecuencias están en la sección 3.
 
 ### Clientes: sin control en ejecución
 
@@ -62,10 +62,10 @@ Las wallets y las consolas de entidad no se vigilan. La wallet es la herramienta
 
 ## 3. Decisiones de la v2026-12-beta
 
-1. **Consecuencias de una evidencia de incumplimiento (capa 3).** Primero se anota. Si se repite, el nodo queda excluido de custodia y mediación durante un tiempo que crece con cada reincidencia ([la red, 8.1](network.md)). Nadie decide: cada nodo aplica la misma regla sobre evidencias públicas y firmadas.
+1. **Consecuencias de una evidencia de incumplimiento (capa 3).** Primero se anota. Si se repite, el nodo queda excluido de custodia y mediación durante un tiempo que crece con cada reincidencia ([la red, 8.1](network.md)). Nadie decide: cada nodo aplica la misma regla sobre evidencias públicas y firmadas que cualquiera puede comprobar.
 2. **Implementación y versión de un nodo.** El nodo las indica en su ficha del directorio. Es solo **informativo**, porque no se puede comprobar; lo que cuenta es su comportamiento, que vigilan sus vecinos.
 3. **Vigencia de una credencial de conformidad.** Va ligada a una versión concreta de la implementación y a una versión de la especificación. Se **revoca** si aparece un fallo grave en esa versión, y **caduca** cuando esa versión de la especificación deja de estar soportada.
-4. **Preferir, no rechazar.** En la v2026-12-beta un nodo SHOULD preferir a los nodos con credencial de conformidad donde puede elegir (mediadores, relays, gateways), pero MUST NOT rechazar a los que no la tienen, para mantener la red abierta. Los custodios son siempre los k más cercanos ([la red, 4](network.md)). Se podrá endurecer más adelante.
+4. **Preferir, no rechazar.** En la v2026-12-beta un nodo SHOULD preferir, donde puede elegir (relays, gateways), a los nodos cuya ficha declara una implementación y versión con credencial de conformidad (solo es una declaración, punto 2), pero MUST NOT rechazar a los demás, para mantener la red abierta. Los mediadores se asignan al azar y los custodios son siempre los k más cercanos ([la red, 4](network.md)). Se podrá endurecer más adelante.
 
 ## 4. Preguntas abiertas
 

@@ -9,7 +9,7 @@ What happens when a person leaves Almena, when they are a minor, when someone ac
 ## 1. Leaving
 
 1. There is **no central account** to delete: what the person has in Almena is their wallet and their relationships.
-2. The wallet MUST let the person **close all their relationships at once**. It sends a `close` to each entity, which records `relationship.ended` ([protocols](../protocols/index.md)).
+2. The wallet MUST let the person **close all their relationships at once**. It sends a `close` to each entity, with `erase` if the person asks for the erasure of their data, and each entity records `relationship.ended` ([protocols](../protocols/index.md)).
 3. Then the wallet deletes the seed, the credentials and the **salts** of the receipts. Without the salts, the person's records on the network become anonymous ([network, 7.4](network.md)).
 4. What each entity must keep by law is its responsibility.
 

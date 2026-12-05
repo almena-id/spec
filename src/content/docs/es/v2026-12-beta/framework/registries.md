@@ -89,7 +89,7 @@ Códigos del [catálogo de campos](../protocols/index.md). El valor de cada camp
 | `ES256` | `alg` de JOSE | ECDSA sobre P-256 con SHA-256. |
 | `ALM-MLDSA65-ES256` | `alg` de JOSE | Firma compuesta ML-DSA-65 + ES256: la construcción de `ML-DSA-65-ES256` en *draft-ietf-jose-pq-composite-sigs-07*. Claves: JWK `AKP` ([criptografía, 4](../cryptography/index.md)). |
 | `ALM-MLKEM768-P256` | `alg` de JWE | Cifrado de clave híbrido con HPKE y el KEM ML-KEM-768 + P-256: la construcción de `HPKE-8-KE` en *draft-ietf-jose-hpke-pq-pqt-02*. Claves: JWK `AKP` ([criptografía, 3](../cryptography/index.md)). |
-| `ECDH-ES+A256KW` | `alg` de JWE | Establecimiento de clave clásico sobre P-256, solo para lo que se envía a los QR del mostrador y de inicio de sesión ([criptografía, 3](../cryptography/index.md)). |
+| `ECDH-ES+A256KW` | `alg` de JWE | Establecimiento de clave clásico sobre P-256, solo para lo que se envía a los QR del mostrador y de inicio de sesión y por el canal de la sesión de los modos de creación y de recuperación de la consola ([criptografía, 3](../cryptography/index.md)). |
 | `A256GCM` | `enc` de JWE | Cifrado del contenido. |
 
 Los eventos KERI usan los códigos de la especificación CESR: los resúmenes SHA-256 llevan el código `I`, así que todo AID empieza por `I`. CESR aún no define códigos para ML-DSA ([criptografía, 4](../cryptography/index.md)). Los identificadores `ALM-` son provisionales: cuando los del IETF sean definitivos, una versión nueva los adopta ([criptografía, 7](../cryptography/index.md)).
@@ -125,6 +125,8 @@ El KEL mantiene su propio formato KERI y nunca caduca: sin él no se podría ver
   - `signin`: inicio de sesión en la consola. Parámetros `nonce`, `key` (la clave de sesión de la consola), `mailbox` (su buzón temporal) y `exp` (su caducidad), escritos como en `contact`. En los modos de creación y de recuperación lleva además `mode`, con el valor `create` o `recover`.
   - `migrate`: QR del dispositivo nuevo en una migración ([cliente](../client/index.md)). Parámetros `key`, `mailbox` y `exp`, escritos como en `contact`.
   - `contact`: código de contacto de un solo uso del QR del mostrador ([protocolos](../protocols/index.md)). Parámetros `key` (la clave P-256 temporal, como `did:key`), `mailbox` (el AID del Mediator Node que aloja el buzón temporal, cuya URL está en su ficha, [la red, 8.1](network.md)) y `exp` (caducidad, en segundos desde 1970 UTC).
+  - Los códigos (`contact`, `migrate`, `signin`) duran **5 minutos**: `exp` es como mucho 300 segundos después de crearlos, y una wallet o una consola rechaza un código caducado o que caduque más de 6 minutos después. Un enlace tiene como mucho **2048 bytes**, y el QR que lo lleva usa el nivel de corrección de errores **M**.
+  - **Buzón temporal.** El `mailbox` de un código se obtiene, como cualquier buzón, con Coordinate Mediation 3.0 ([interfaz, 3.2](../interface/index.md)) por un **did:peer:4 efímero** que crea para él quien muestra el código, y se le añade el `did:key` del código como único destinatario (`recipient-update`). Ese did:peer:4 se descarta con el código.
   - Una wallet MUST ignorar los parámetros que no conozca.
 - **Código de vinculación de un nodo de entidad** ([interfaz, 10](../interface/index.md)): `<AID del nodo>.<código>`, donde el código son 128 bits aleatorios en base64url sin relleno. El nodo lo genera para su operador; solo sirve una vez y solo mientras el nodo no está vinculado a ninguna entidad.
 

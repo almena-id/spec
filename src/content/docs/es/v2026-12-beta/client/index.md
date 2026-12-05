@@ -201,8 +201,8 @@ El inicio de sesión reutiliza el [flujo de verificación](../protocols/index.md
 1. Una sesión termina cuando la persona la cierra, cierra la consola, la termina desde su wallet o tras un tiempo de inactividad que fija la entidad (valor por defecto por concretar en pruebas).
 2. La wallet MUST mostrar a la persona sus **sesiones activas** y dejarle cerrar cualquiera.
 3. Una sesión solo permite a la consola **leer y preparar**. Toda operación que comprometa a la entidad requiere la aprobación de sus gestores desde sus wallets.
-4. **Modo de creación.** Una persona que todavía no gestiona ninguna entidad entra en **modo de creación**: el QR no pide credencial de gestor y la sesión no queda ligada a ninguna entidad ni nodo hasta que se firma el evento de inicio. Solo permite el flujo de alta de la entidad (sección "Alta de una entidad").
-5. **Modo de recuperación.** Quien tiene la hoja de respaldo de una entidad entra en **modo de recuperación**: el QR no pide credencial de gestor y la sesión solo permite recuperar esa entidad con su clave de respaldo (sección "Claves de gestor").
+4. **Modo de creación.** Una persona que todavía no gestiona ninguna entidad entra en **modo de creación**: el QR no pide credencial de gestor y la sesión no queda ligada a ninguna entidad ni nodo hasta que se firma el evento de inicio. Solo permite el flujo de alta de la entidad (sección "Alta de una entidad"). La wallet responde con su clave de gestor nueva y un buzón temporal propio, el **canal de la sesión**, por el que la consola le pasa la operación que debe aprobar ([protocolos](../protocols/index.md)).
+5. **Modo de recuperación.** Quien tiene la hoja de respaldo de una entidad entra en **modo de recuperación**: el QR no pide credencial de gestor y la sesión solo permite recuperar esa entidad con su clave de respaldo (sección "Claves de gestor"). Como en el modo de creación, la wallet responde con su clave de gestor nueva y el canal de la sesión.
 
 ### Aprobaciones
 

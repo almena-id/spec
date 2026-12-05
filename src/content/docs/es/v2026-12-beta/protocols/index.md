@@ -374,7 +374,11 @@ Antes de emitirla, el nodo de entidad MUST comprobar la `proof` del `request`: u
 2. La wallet responde con un `request` que lleva la presentación de cada credencial de gestor elegida, cifrado para la clave de sesión. El Key Binding JWT lleva el `nonce` y, como audiencia, la clave de sesión.
 3. La consola abre una sesión con cada nodo de entidad, que vuelve a comprobar la presentación y, si la entidad lo exige, espera la aprobación de otro gestor ([interfaz, 10](../interface/index.md)).
 4. El inicio de sesión no escribe ningún registro de actividad: va al registro de auditoría interno de la entidad.
-5. **Modos de creación y de recuperación.** Para crear una entidad nueva, o recuperar una con su clave de respaldo, el QR no pide credencial y la wallet responde con un `request` sin presentaciones, solo para abrir la sesión ([cliente](../client/index.md)).
+5. **Modos de creación y de recuperación.** Para crear una entidad nueva, o recuperar una con su clave de respaldo, el QR no pide credencial y la wallet responde con un `request` sin presentaciones ([cliente](../client/index.md)). En su lugar lleva:
+   1. **`manager`**: `{key, next}`, la clave de gestor nueva que la wallet generó para la entidad, en CESR, y el digest de su clave siguiente. La consola los pone en `entity.create` o en la rotación de recuperación ([interfaz, 10.3](../interface/index.md)).
+   2. **`reply_to`**: el **canal de la sesión** hacia la wallet, `{key, mailbox}`, un buzón temporal de la wallet escrito como en `contact` ([registros, 7](../framework/registries.md)), que la wallet obtiene de uno de sus mediadores y abandona cuando ha respondido la aprobación o al cabo de 1 hora.
+
+   La consola envía a `reply_to` el `approval-request` que preparó el nodo, como mensaje DIDComm cifrado para `key`, y la wallet responde el `approval` en su hilo al buzón temporal de la consola, cifrado para la clave de sesión. La consola lo reenvía al nodo (`POST /1.0/manage/operations/{id}/approvals`). Como aún no hay un KEL con el que comparar, en modo de creación la wallet MUST comprobar que el evento de inicio lleva la `key` y el `next` que envió y que el evento siguiente sella la `configuration` de `content`.
 
 ```mermaid title="Inicio de sesión en la consola de entidad con la wallet"
 sequenceDiagram

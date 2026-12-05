@@ -54,7 +54,7 @@ Almena aims to protect data for decades, so it plans for computers able to break
    3. The channel between nodes SHOULD use a hybrid key agreement, and between nodes of the same entity it MUST ([node, 6](../node/index.md)).
 5. **Three QR codes without ML-KEM.** The counter QR code, the console sign-in QR code and the new device's QR code in a migration have no room for a hybrid key (1,249 bytes), so they carry only a P-256 key, and what is sent to them is encrypted with classical ECDH-ES (`ECDH-ES+A256KW`, [registries, 5](../framework/registries.md)). What travels under that key is limited:
    1. At the counter, the entity's first message (a `presentation-request`) MUST NOT carry personal data. Everything is hybrid from the wallet's reply onwards ([protocols](../protocols/index.md)).
-   2. At sign-in, the manager credential is not secret, because a manager acts publicly on behalf of the entity.
+   2. At sign-in, the manager credential is not secret, because a manager acts publicly on behalf of the entity. In creation and recovery modes, the session's channel (the `approval-request` and the `approval`, [protocols](../protocols/index.md)) also travels under P-256 keys: it carries KEL events and signatures, which are public.
    3. In a migration, only `migrate-hello` travels under that key, and it carries no data of the person: the old device's ephemeral hybrid key and a temporary mailbox. Everything else is hybrid ([client, Changing device](../client/index.md)).
 
 ## 4. Signatures

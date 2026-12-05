@@ -89,7 +89,7 @@ Codes of the [field catalogue](../protocols/index.md). The value of each field i
 | `ES256` | JOSE `alg` | ECDSA over P-256 with SHA-256. |
 | `ALM-MLDSA65-ES256` | JOSE `alg` | Composite ML-DSA-65 + ES256 signature: the construction of `ML-DSA-65-ES256` in *draft-ietf-jose-pq-composite-sigs-07*. Keys: JWK `AKP` ([cryptography, 4](../cryptography/index.md)). |
 | `ALM-MLKEM768-P256` | JWE `alg` | Hybrid key encryption with HPKE and the KEM ML-KEM-768 + P-256: the construction of `HPKE-8-KE` in *draft-ietf-jose-hpke-pq-pqt-02*. Keys: JWK `AKP` ([cryptography, 3](../cryptography/index.md)). |
-| `ECDH-ES+A256KW` | JWE `alg` | Classical key establishment over P-256, only for what is sent to the counter and sign-in QR codes ([cryptography, 3](../cryptography/index.md)). |
+| `ECDH-ES+A256KW` | JWE `alg` | Classical key establishment over P-256, only for what is sent to the counter and sign-in QR codes and over the session's channel of the console's creation and recovery modes ([cryptography, 3](../cryptography/index.md)). |
 | `A256GCM` | JWE `enc` | Content encryption. |
 
 KERI events use the codes of the CESR specification: SHA-256 digests have the code `I`, so every AID starts with `I`. CESR does not yet define codes for ML-DSA ([cryptography, 4](../cryptography/index.md)). The `ALM-` identifiers are provisional: when the IETF ones are final, a new version adopts them ([cryptography, 7](../cryptography/index.md)).
@@ -125,6 +125,8 @@ The KEL keeps its own KERI format and never expires: without it no earlier signa
   - `signin`: console sign-in. Parameters `nonce`, `key` (the console's session key), `mailbox` (its temporary mailbox) and `exp` (its expiry), written as in `contact`. In creation and recovery modes it also carries `mode`, with the value `create` or `recover`.
   - `migrate`: QR code of the new device in a migration ([client](../client/index.md)). Parameters `key`, `mailbox` and `exp`, written as in `contact`.
   - `contact`: single-use contact code of the counter QR ([protocols](../protocols/index.md)). Parameters `key` (the temporary P-256 key, as a `did:key`), `mailbox` (the AID of the Mediator Node that hosts the temporary mailbox, whose URL is in its node entry, [network, 8.1](network.md)) and `exp` (expiry, in seconds since 1970 UTC).
+  - Codes (`contact`, `migrate`, `signin`) live **5 minutes**: `exp` is at most 300 seconds after they are made, and a wallet or console refuses a code that has expired or that expires more than 6 minutes ahead. A link is at most **2,048 bytes**, and a QR code that carries one uses error correction level **M**.
+  - **Temporary mailbox.** The `mailbox` of a code is obtained, like any mailbox, with Coordinate Mediation 3.0 ([interface, 3.2](../interface/index.md)) by an **ephemeral did:peer:4** that whoever shows the code creates for it, and the code's `did:key` is added to it as its only recipient (`recipient-update`). That did:peer:4 is discarded with the code.
   - A wallet MUST ignore the parameters it does not know.
 - **Binding code of an entity node** ([interface, 10](../interface/index.md)): `<AID of the node>.<code>`, where the code is 128 random bits in base64url without padding. The node generates it for its operator; it works only once and only while the node is not bound to any entity.
 

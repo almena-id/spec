@@ -201,8 +201,8 @@ Signing in reuses the [verification flow](../protocols/index.md): the console ac
 1. A session ends when the person signs out, closes the console, ends it from their wallet, or after a period of inactivity set by the entity (default value to be set in testing).
 2. The wallet MUST show the person their **active sessions** and let them end any of them.
 3. A session only lets the console **read and prepare**. Any operation that commits the entity requires the approval of its managers from their wallets.
-4. **Creation mode.** A person who does not yet manage any entity signs in in **creation mode**: the QR code asks for no manager credential, and the session is not bound to any entity or node until the inception event is signed. It only allows the entity sign-up flow (section "Entity sign-up").
-5. **Recovery mode.** Whoever has an entity's backup sheet signs in in **recovery mode**: the QR code asks for no manager credential, and the session only allows recovering that entity with its backup key (section "Manager keys").
+4. **Creation mode.** A person who does not yet manage any entity signs in in **creation mode**: the QR code asks for no manager credential, and the session is not bound to any entity or node until the inception event is signed. It only allows the entity sign-up flow (section "Entity sign-up"). The wallet answers with its new manager key and a temporary mailbox of its own, the **session's channel**, through which the console hands it the operation to approve ([protocols](../protocols/index.md)).
+5. **Recovery mode.** Whoever has an entity's backup sheet signs in in **recovery mode**: the QR code asks for no manager credential, and the session only allows recovering that entity with its backup key (section "Manager keys"). As in creation mode, the wallet answers with its new manager key and the session's channel.
 
 ### Approvals
 

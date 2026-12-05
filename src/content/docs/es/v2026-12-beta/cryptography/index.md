@@ -54,7 +54,7 @@ Almena quiere proteger los datos durante décadas, así que se prepara para orde
    3. El canal entre nodos SHOULD usar un acuerdo de claves híbrido, y entre nodos de la misma entidad MUST ([nodo, 6](../node/index.md)).
 5. **Tres QR sin ML-KEM.** El QR del mostrador, el QR de inicio de sesión en la consola y el QR del dispositivo nuevo en una migración no tienen sitio para una clave híbrida (1249 bytes), así que solo llevan una clave P-256, y lo que se les envía se cifra con ECDH-ES clásico (`ECDH-ES+A256KW`, [registros, 5](../framework/registries.md)). Lo que viaja con esa clave está limitado:
    1. En el mostrador, el primer mensaje de la entidad (un `presentation-request`) MUST NOT llevar datos personales. Todo es híbrido a partir de la respuesta de la wallet ([protocolos](../protocols/index.md)).
-   2. En el inicio de sesión, la credencial de gestor no es secreta, porque un gestor actúa públicamente en nombre de la entidad.
+   2. En el inicio de sesión, la credencial de gestor no es secreta, porque un gestor actúa públicamente en nombre de la entidad. En los modos de creación y de recuperación, el canal de la sesión (el `approval-request` y el `approval`, [protocolos](../protocols/index.md)) también viaja con claves P-256: lleva eventos del KEL y firmas, que son públicos.
    3. En una migración, solo `migrate-hello` viaja con esa clave, y no lleva datos de la persona: la clave híbrida efímera del dispositivo antiguo y un buzón temporal. Todo lo demás es híbrido ([cliente, Cambio de dispositivo](../client/index.md)).
 
 ## 4. Firmas

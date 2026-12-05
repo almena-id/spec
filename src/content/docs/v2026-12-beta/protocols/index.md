@@ -374,7 +374,11 @@ Before issuing it, the entity node MUST check the `proof` of the `request`: a va
 2. The wallet answers with a `request` that carries the presentation of each chosen manager credential, encrypted for the session key. The Key Binding JWT carries the `nonce` and, as audience, the session key.
 3. The console opens a session with each entity node, which checks the presentation again and, if the entity requires it, waits for the approval of another manager ([interface, 10](../interface/index.md)).
 4. Signing in writes no activity record: it goes to the entity's internal audit log.
-5. **Creation and recovery modes.** To create a new entity, or to recover one with its backup key, the QR code asks for no credential and the wallet answers with a `request` without presentations, only to open the session ([client](../client/index.md)).
+5. **Creation and recovery modes.** To create a new entity, or to recover one with its backup key, the QR code asks for no credential and the wallet answers with a `request` without presentations ([client](../client/index.md)). It carries instead:
+   1. **`manager`**: `{key, next}`, the new manager key that the wallet generated for the entity, in CESR, and the digest of its next key. The console puts them in `entity.create` or in the recovery rotation ([interface, 10.3](../interface/index.md)).
+   2. **`reply_to`**: the **session's channel** towards the wallet, `{key, mailbox}`, a temporary mailbox of the wallet written as in `contact` ([registries, 7](../framework/registries.md)), which the wallet obtains from one of its mediators and discards when it has answered the approval or after 1 hour.
+
+   The console sends to `reply_to` the `approval-request` that the node prepared, as a DIDComm message encrypted for `key`, and the wallet answers the `approval` in its thread to the console's temporary mailbox, encrypted for the session key. The console relays it to the node (`POST /1.0/manage/operations/{id}/approvals`). Without a KEL to compare with yet, in creation mode the wallet MUST check that the inception event carries the `key` and `next` it sent and that the next event seals the `configuration` of `content`.
 
 ```mermaid title="Signing in to the entity console with the wallet"
 sequenceDiagram

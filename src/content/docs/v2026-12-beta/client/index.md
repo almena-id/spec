@@ -242,8 +242,8 @@ Signing in reuses the [verification flow](../protocols/index.md): the console ac
 4. The person's wallet generates their **manager key** and its pre-rotation key for the new entity.
 5. The console generates the entity's **backup key** and shows its sheet to print (section "Manager keys").
 6. The console assigns the entity **3 mediators at random** from the node directory ([network, 6.1](../framework/network.md)). It does not ask for witnesses, because Almena does not use them ([network, 1.2](../framework/network.md)).
-7. The console prepares the KERI **inception event**: the manager key, the pre-rotation commitment and the hash of the backup key, without any seal. With the AID that results from it, it prepares the first **entity configuration**, with the entity node, its keys and its mediators, and the **next KEL event**, which carries the seal of that configuration ([network, 6.4.2](../framework/network.md)). The manager signs both events in their wallet with a single approval, and the entity node publishes the KEL and the configuration.
-8. When signing those events, the wallet opens its relationship with the new entity: it derives its did:peer:4 and sends a `request` for the manager credential. The entity issues the founding manager their **manager credential** over that relationship.
+7. The console asks the entity node for `entity.create` ([interface, 10.3](../interface/index.md)) and the node prepares the KERI **inception event**: the manager key, the pre-rotation commitment and the hash of the backup key, without any seal. With the AID that results from it, it prepares the first **entity configuration**, with the entity node, its keys and its mediators, and the **next KEL event**, which carries the seal of that configuration ([network, 6.4.2](../framework/network.md)). The console hands the `approval-request` to the wallet over the session's channel; the manager signs both events in their wallet with a single approval, the console relays it to the node, and the entity node publishes the KEL and the configuration.
+8. When signing those events, the wallet opens its relationship with the new entity: it derives its did:peer:4 and sends a `request` for the manager credential, with its manager key and a proof signed with it ([protocols](../protocols/index.md)). The entity issues the founding manager their **manager credential** over that relationship.
 9. Verification by Almena Trust is a later, separate step.
 
 ```mermaid title="Entity sign-up"
@@ -264,9 +264,12 @@ sequenceDiagram
     C->>M: Backup key sheet to print (the console does not keep it)
     M->>C: Confirms that they have kept it
     C->>R: Reads the node directory and assigns 3 random mediators
-    C->>W: Inception event and the event that seals the configuration, to sign
+    C->>N: entity.create (mediators, manager key, commitments)
+    N-->>C: approval-request: inception event and the event that seals the configuration
+    C->>W: approval-request, to sign
     M->>W: Approves (biometrics or PIN)
-    W->>N: Both events, signed
+    W-->>C: approval: both events, signed
+    C->>N: Relays the approval
     N->>R: Publishes the KEL and the configuration
     W->>N: request: manager credential (opens the relationship)
     N->>W: issue: manager credential
@@ -304,7 +307,7 @@ sequenceDiagram
 
 1. From the console, a manager creates an **invitation**: an `almena://invite` link with a one-time code in its `manager` parameter ([registries, 7](../framework/registries.md)), which travels out of band as a link or a QR code.
 2. The invitee opens it with their wallet, which creates or reuses their relationship with the entity, generates the manager key for that entity and sends the `request` for the manager credential with that code and that key ([protocols](../protocols/index.md)).
-3. The entity checks the code and performs a KERI **rotation** that adds that key to its signers, approved with the current M-of-N threshold from the managers' wallets.
+3. The entity checks the code and performs a KERI **rotation** that adds that key to its signers, approved with the current M-of-N threshold from the managers' wallets, in two rounds ([protocols](../protocols/index.md)). The code expires after 7 days.
 4. The entity issues the new manager their **manager credential**.
 5. Removing a manager is another rotation, plus the revocation of their credential.
 

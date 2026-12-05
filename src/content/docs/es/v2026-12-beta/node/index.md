@@ -24,7 +24,7 @@ Un nodo conforme:
 
 1. En su primer arranque, el nodo MUST generar su clave y su identidad: un **AID de KERI transferible** ([la red, 6.2](../framework/network.md)).
 2. MUST conservar esa identidad entre arranques y MAY rotar su clave sin cambiar de identificador.
-3. Su identificador de red (*PeerId*) sale de su propia clave de libp2p, una clave **ECDSA P-256** que el nodo MUST generar en su primer arranque y guardar con su identidad, separada de la clave del AID. MUST estar ligado a su AID con una asociación **de firma cruzada**, que publica en su ficha (2.3): la ficha, firmada por el AID, lleva el PeerId, y lleva además `peer_sig`, una firma ES256 de la clave del PeerId sobre el AID ([la red, 8.1](../framework/network.md)). Esa clave no rota: sustituirla da un PeerId nuevo. El PeerId es su posición en la DHT: si cambia, vuelve a empezar el periodo de entrada ([la red, 1.1.1 y 6.2](../framework/network.md)).
+3. Su identificador de red (*PeerId*) sale de su propia clave de libp2p, una clave **ECDSA P-256** que el nodo MUST generar en su primer arranque y guardar con su identidad, separada de la clave del AID. MUST estar ligado a su AID con una asociación **de firma cruzada**, que publica en su ficha (2.3): la ficha, firmada por el AID, lleva el PeerId, y lleva además `peer_sig`, un JWS firmado con la clave del PeerId sobre el AID y el PeerId ([la red, 8.1](../framework/network.md)). Esa clave no rota: sustituirla da un PeerId nuevo. El PeerId es su posición en la DHT: si cambia, vuelve a empezar el periodo de entrada ([la red, 1.1.1 y 6.2](../framework/network.md)).
 4. **Recuperación con los mismos ficheros de identidad** ([la red, 6.2.1](../framework/network.md)): antes de operar, el nodo MUST leer de la red el último latido de esa identidad (6.1), a través de varios nodos, y comprobar que tiene más de **T** de antigüedad (5.1). Si está activa, MUST NOT arrancar. Si un nodo ve latidos más recientes firmados con su propia identidad, MUST detenerse. Tras una recuperación SHOULD rotar la clave.
 
 ### 2.2. Reloj
@@ -51,7 +51,7 @@ Un nodo conforme:
 
 1. El nodo MUST ofrecer las **rutas de lectura** de la [interfaz, 6](../interface/index.md), incluida `GET /1.0/info` ([interfaz, 8](../interface/index.md)), y su única ruta de escritura, `POST /1.0/records`, para publicar un registro de actividad, directamente o, si está tras relays, en la dirección que le da cada relay ([la red, 6.3](../framework/network.md)).
 2. Un nodo expuesto directamente SHOULD usar su propio dominio y certificado TLS.
-3. Una búsqueda en el directorio de entidades la resuelve un Archive Node; los demás nodos MUST reenviarla.
+3. Una búsqueda en el directorio de entidades la resuelve un Archive Node; los demás nodos MUST reenviarla por HTTPS a un Archive Node elegido al azar del directorio, y responder `not_found` si no hay ninguno ([interfaz, 6](../interface/index.md)).
 4. Las auditorías internas de las entidades y los buzones MUST NOT tener ruta pública.
 
 ### 2.6. Custodia
@@ -63,7 +63,7 @@ Un nodo conforme:
 5. Antes de guardar un registro de actividad nuevo MUST comprobar su firma con la clave de registro que daba la configuración de la entidad cuando se firmó (no solo la vigente, [la red, 6.4.2](../framework/network.md)), la continuidad de su cadena de hashes (un registro tardío se acepta aunque falte el anterior, 2.2), su hora (2.2) y la cuota de la entidad (2.8). Si falla algo, MUST rechazarlo.
 6. En cada KEL que custodie MUST aplicar la regla de **primera versión vista** (*first-seen*) de KERI: guardar la primera versión que vea de cada evento y no sustituirla, salvo con una rotación de recuperación, como permite KERI. Si llega otra versión firmada por la entidad para la misma posición, MUST guardarla también como prueba de **duplicidad** y servirla con el KEL ([la red, 1.2](../framework/network.md)). Como custodio de una posición de registro, MUST guardar cada registro distinto firmado por la entidad para esa posición, comprobar que su `node` y su `seq` son los del nombre, y servirlos todos ([la red, 7.1](../framework/network.md)).
 7. MUST NOT ofrecer ninguna operación de borrado o modificación de registros ([la red, 7.3](../framework/network.md)). Solo borra datos caducados, que MUST NOT guardar, replicar ni servir ([la red, 1.1.1](../framework/network.md)).
-8. **Validación por tipo.** Antes de guardar un dato MUST comprobar, además de su hash o su nombre, lo que exige su tipo, según esta tabla ([registros, 6](../framework/registries.md)). Si falla algo, MUST rechazarlo (6.4).
+8. **Validación por tipo.** Antes de guardar un dato MUST comprobar, además de su hash o su nombre, lo que exige su tipo, según esta tabla ([registros, 6](../framework/registries.md); los formatos están en [la red, 6.4.2, 6.4.3 y 7.1.2](../framework/network.md)). Si falla algo, MUST rechazarlo (6.4).
 
 | Tipo | Lo firma | Además comprueba |
 |---|---|---|
@@ -101,13 +101,14 @@ Un nodo conforme:
 
 ### 3.2. Archive Node
 
-1. Guarda una **copia completa** de todo lo público de la red que no ha caducado y construye sobre ella el índice de búsqueda ([la red, 6](../framework/network.md)).
+1. Guarda una **copia completa** de todo lo público de la red que no ha caducado y construye sobre ella el índice de búsqueda ([la red, 6](../framework/network.md)). La obtiene del inventario de los demás nodos (6.9).
 2. MUST NOT guardar buzones ni nada privado.
 3. MUST actuar como **watcher**: aplica la regla de primera versión vista de 2.6 a los KEL que guarda y, si encuentra dos versiones distintas firmadas por la entidad de un mismo evento del KEL o de una misma posición de una cadena de registros, guarda las dos como prueba de **duplicidad** y las sirve ([la red, 7.3](../framework/network.md)).
 
 ### 3.3. Push Node
 
 1. Avisa a las wallets de su publicador cuando un mediador se lo pide ([interfaz, 7](../interface/index.md)). Solo él conoce el token del sistema operativo.
+2. Ofrece las rutas de registro de la [interfaz, 7.2](../interface/index.md) en su URL de lectura y comprueba cada aviso como dice la [interfaz, 7.1](../interface/index.md).
 
 ### 3.4. Relay Node
 
@@ -115,6 +116,8 @@ Un nodo conforme:
 2. MUST tener dominio y certificado TLS propios, y reenviar a cada nodo al que atiende, por la conexión que ese nodo mantiene abierta, las peticiones a `https://<su dominio>/n/<AID del nodo>/`.
 3. Indica en su ficha cuántos nodos puede atender.
 4. Un nodo que dependa de relays SHOULD usar **dos**, elegidos al azar y en redes distintas, y publica en su ficha la dirección que le da cada uno ([la red, 8.1](../framework/network.md)).
+5. Entre nodos actúa como relay de **Circuit Relay v2** de libp2p; registra cada nodo con `relay-register` (6.8) y responde `relay_full` cuando ya atiende `capacity` nodos.
+6. Reenvía cada petición HTTPS a `/n/<AID>/…`, con su ruta completa, por un stream de libp2p `/almena/relay-http/1.0.0` hacia el nodo, como HTTP/1.1 (WebSocket incluido), y añade una cabecera `Forwarded` ([RFC 7239](https://www.rfc-editor.org/rfc/rfc7239)) con la dirección del cliente (`for`), `proto=https` y su `host`. Responde `404` `not_found` para un nodo al que no atiende y `502` cuando el nodo no responde.
 
 ## 4. Nodo de entidad
 
@@ -138,7 +141,7 @@ Los valores de la v2026-12-beta están en [la red, 5.1](../framework/network.md)
 
 Mensajes que intercambian los nodos. Todos van firmados con la clave del nodo que los emite.
 
-**Formato.** Cada mensaje es **JSON firmado como JWS**, igual que las credenciales y DIDComm, y viaja por **libp2p** con un protocolo de petición y respuesta por cada tipo de mensaje (6.1 a 6.6), cuyo identificador es `/almena/node/1.0/<mensaje>` ([registros, 2](../framework/registries.md)). Si las pruebas de rendimiento lo piden, se MAY pasar más adelante a CBOR sin cambiar el contenido.
+**Formato.** Cada mensaje es **JSON firmado como JWS** (con el `kid` de [la red, 1.1](../framework/network.md)), igual que las credenciales y DIDComm, y viaja por **libp2p** con un protocolo de petición y respuesta por cada tipo de mensaje (6.1 a 6.6), cuyo identificador es `/almena/node/1.0/<mensaje>` ([registros, 2](../framework/registries.md)). Si las pruebas de rendimiento lo piden, se MAY pasar más adelante a CBOR sin cambiar el contenido.
 
 **Cifrado.** El canal entre nodos SHOULD usar un acuerdo de claves híbrido (ML-KEM-768 con X25519 o P-256). El canal entre nodos de la misma entidad (6.7) lleva datos privados, así que MUST ser híbrido, con ML-KEM-768 y P-256 ([criptografía, 3](../cryptography/index.md)).
 
@@ -156,18 +159,25 @@ Mensajes que intercambian los nodos. Todos van firmados con la clave del nodo qu
 |---|---|
 | `heartbeat` (6.1) | `heartbeat`: el latido tal como se publica (6.1). |
 | `entry` (6.2) | `entry`: la ficha del nodo o su baja, tal como se publica ([la red, 8.1](../framework/network.md)). |
-| `get` (6.3) | `key`: el hash o el nombre del dato. |
-| `data` (6.3) | `key`, `data` (el dato tal como se publicó) y `acks` (los acuses de los custodios, 6.4). |
+| `get` (6.3) | `key`: el hash o el nombre del dato, o `urn:almena:nodes:1` para el directorio de nodos ([la red, 8.1](../framework/network.md)). |
+| `data` (6.3) | `key`, `data` (el dato tal como se publicó) y `acks` (los acuses de los custodios, 6.4). En una ficha de nodo, también `evidence`: las evidencias sobre ese nodo que guarda el custodio (6.6, 2.6.9). En un KEL con duplicidad, también `duplicity`: las otras versiones vistas, cada una como flujo CESR desde el primer evento que difiere (2.6.6). |
 | `publish` (6.4) | `key` y `data`. |
-| `publish-ack` (6.4) | `key` y, en un registro que llega pasado el margen, `late`. El custodio es `from`. |
+| `publish-ack` (6.4) | `key`, `hash` (el hash del dato acusado, la versión que guarda), en una ficha de nodo `peer_id` (el PeerId de esa ficha, la red 8.1) y, en un registro que llega pasado el margen, `late`. El custodio es `from` y la hora es `created_time`. |
 | `publish-reject` (6.4) | `key` y `reason` (un código de error, [interfaz, 9](../interface/index.md)). |
 | `challenge` (6.5) | `key` (el hash o el nombre del dato, como en la custodia), `hash` (en un dato localizado por nombre, el hash de la versión que espera el retador) y `nonce` (32 bytes aleatorios, en base64url). |
 | `challenge-response` (6.5) | `key`, `nonce`, `hash` (el hash de la versión del dato que guarda) y `proof`: el SHA-256 del nonce seguido de los bytes de esa versión, en base64url. |
 | `evidence` (6.6) | `node` (AID del nodo afectado), `kind` (`custody` o `duplicity`) y `proof` (los mensajes firmados). |
+| `relay-register` (6.8) | `kel`: el KEL del nodo, como flujo CESR. |
+| `relay-registered` (6.8) | `address` (la dirección de circuito que le da el relay) y `read_url` (`https://<dominio del relay>/n/<AID>`). |
+| `inventory` (6.9) | `after`: opcional, el `next` de la página anterior. |
+| `inventory-list` (6.9) | `items`: hasta 1000 `{key, hash}` de los datos que custodia, ordenados por `key`, y `next` cuando hay más. |
+| `error` | `re` (el `id` de la petición a la que responde) y `code` (un código de error, [interfaz, 9](../interface/index.md)). |
+
+**Respuestas.** Cada protocolo es una petición y su respuesta: `get` se responde con `data`, `publish` con `publish-ack` o `publish-reject`, `challenge` con `challenge-response` `relay-register` con `relay-registered` e `inventory` con `inventory-list`. `heartbeat`, `entry` y `evidence` no esperan contenido: su respuesta está vacía (cero bytes). Cualquier petición que no se pueda atender se responde con `error`, por ejemplo un `get` de un dato que nadie tiene, con `not_found`, o un mensaje cuya firma no se verifica, con `invalid_signature`. Los datos de la red son públicos, así que un nodo MAY atender un `get` sin comprobar antes la firma de quien lo pide, por ejemplo mientras aún no tiene su KEL. Cuando la clave de un `get` es un AID, `data` es ese KEL como flujo CESR: cada evento seguido de sus firmas indexadas (un grupo `-A`).
 
 ### 6.1. Latido
 
-Es un JWS firmado por el nodo, de tipo `urn:almena:data:heartbeat:1`, con su AID, un `counter` creciente y su `time` (UTC, con milisegundos). Sirve para la disponibilidad, la recuperación de identidad (2.1) y la vigilancia del reloj (2.2).
+Es un JWS firmado por el nodo, cuya carga es `{"type": "urn:almena:data:heartbeat:1", "aid": <su AID>, "counter": <entero creciente>, "time": <RFC 3339 en UTC, con milisegundos>}`. Sirve para la disponibilidad, la recuperación de identidad (2.1) y la vigilancia del reloj (2.2).
 
 1. **Publicación.** El nodo lo publica con `publish` (6.4) como dato localizado por nombre, `urn:almena:data:heartbeat:1:<AID>`. Sus custodios guardan solo el de `counter` más alto y, como cualquier dato, lo sirven a quien lo pida con `get` (6.3).
 2. **Lectura.** Quien necesita saber si un nodo está activo (re-replicación, 2.6; recuperación de una identidad, 2.1; elegibilidad de custodios, [la red, 4](../framework/network.md)) lee su último latido con `get` y usa su `time`.
@@ -214,11 +224,19 @@ sequenceDiagram
 
 ### 6.6. Evidencia de incumplimiento
 
-Prueba sobre un nodo concreto que cualquiera puede comprobar. Hay dos tipos: `custody`, una respuesta firmada falsa a un reto de almacenamiento (6.5), y `duplicity`, dos mensajes firmados por el nodo que se contradicen (por ejemplo, dos fichas distintas con el mismo `version`, o dos latidos con el mismo contador). Lleva el AID del nodo afectado, el tipo y los mensajes firmados que lo demuestran. Se publica a los custodios de la ficha de ese nodo, que la sirven con la ficha ([la red, 8.1](../framework/network.md)). La falta de respuesta no es una evidencia (2.7).
+Prueba sobre un nodo concreto que cualquiera puede comprobar. Hay dos tipos: `custody`, una respuesta firmada falsa a un reto de almacenamiento (6.5), y `duplicity`, dos mensajes firmados por el nodo que se contradicen (por ejemplo, dos fichas distintas con el mismo `version`, o dos latidos con el mismo contador). Lleva el AID del nodo afectado, el tipo y los mensajes firmados que lo demuestran. Se publica a los custodios de la ficha de ese nodo, que la sirven con la ficha ([la red, 8.1](../framework/network.md)), y se difunde por el tema del directorio de nodos. Como dato, es un JWS firmado por el nodo que la genera, cuyo contenido es `{"type": "urn:almena:data:evidence:1", "aid": <AID de quien la genera>, "node": <AID del nodo afectado>, "kind", "proof", "time": <RFC 3339 en UTC>}`. `proof` es una lista: en `duplicity`, los dos JWS firmados por el nodo que se contradicen; en `custody`, el `challenge-response` del custodio y el dato tal como se publicó cuyo `hash` firmó en él, para que cualquiera pueda recalcular la prueba. La falta de respuesta no es una evidencia (2.7).
 
 ### 6.7. Entre nodos de una misma entidad
 
 Su contenido queda a cargo de la implementación (sección 4). Van por un canal cifrado de extremo a extremo, separado de la red, con acuerdo de claves híbrido.
+
+### 6.8. Registro en un relay
+
+Un nodo tras relays ([la red, 6.3](../framework/network.md)) hace primero una reserva en el relay con Circuit Relay v2 de libp2p y después le envía `relay-register` con su KEL, para que funcione antes de que el nodo tenga ficha en el directorio. El relay comprueba el KEL, que el mensaje va firmado con su clave actual y que el par de libp2p es el PeerId del nodo; responde `relay-registered`, o `error` con `relay_full` cuando ya atiende tantos nodos como su `capacity`. El registro dura mientras el nodo mantenga abierta su conexión con el relay.
+
+### 6.9. Inventario
+
+Un Archive Node (3.2) construye su copia completa pidiendo a cada nodo del directorio, al menos cada hora, el inventario de lo que custodia con `inventory`, página a página, y descargando con `get` (6.3) cada clave o versión que no tiene. Todo nodo MUST responder a `inventory`. Lo que descarga el Archive Node se comprueba como cualquier dato (2.6) y conserva los acuses de sus custodios.
 
 ## 7. Consideraciones de seguridad y privacidad
 

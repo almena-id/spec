@@ -27,7 +27,7 @@ Los pasos para encontrar a la entidad, comprobar su identidad y elegir el formul
 **Sin saludo previo.** No hay un intercambio previo para crear la conexión: la relación nace con el primer mensaje, que ya es la solicitud del formulario.
 
 1. El primer mensaje MUST llevar el **did:peer:4 completo** de la persona y su **buzón** (para que la entidad pueda responderle), la referencia a la versión del formulario, los campos rellenos, los adjuntos y la firma de la persona.
-2. La relación existe desde que la entidad da su **respuesta final** al primer `request` completo (el que lleva las presentaciones, si el formulario las pide): `issue`, `result` o un rechazo. Los mensajes intermedios (`ack`, `presentation-request`) no la crean. La misma regla vale en un mostrador. En ese momento la entidad MUST escribir el registro `relationship.created` ([la red, 7.1.1](../framework/network.md)).
+2. La relación existe desde que la entidad da su **respuesta final** al primer `request` completo (el que lleva las presentaciones, si el formulario las pide): `issue`, `result` o un rechazo. Los mensajes intermedios (`ack`, `presentation-request`) no la crean, ni tampoco un problem report por un error de protocolo (`invalid_format`, `invalid_signature`, `nonce_invalid`, `credential_revoked`, `form_version_inactive`, `not_found`), tras el que el titular MAY corregir y reenviar el `request` en el mismo hilo: solo `request_rejected` es un rechazo. Un hilo lleva una sola solicitud; un `request` completo sustituye al que esperaba sus presentaciones. La misma regla vale en un mostrador. En ese momento la entidad MUST escribir el registro `relationship.created` ([la red, 7.1.1](../framework/network.md)).
 3. Si la entidad no responde, no hay relación ni registro, y la wallet SHOULD indicárselo a la persona.
 
 **Mientras se tramita.**
@@ -140,7 +140,7 @@ sequenceDiagram
 **En persona, en un mostrador.** Aquí el sentido es el contrario: la **persona muestra un QR** en su wallet y un **gestor** de la entidad lo escanea.
 
 1. El QR lleva un **código de contacto de un solo uso**, un enlace `almena://contact` con una clave temporal, un buzón y su caducidad ([registros, 7](../framework/registries.md)), no el identificador de la relación, porque la wallet aún no sabe qué entidad lo escaneará. Caduca a los pocos minutos. Mostrarlo es el consentimiento de la persona para que esa entidad le escriba.
-2. El gestor lo escanea con la cámara del ordenador desde la **consola de entidad**, con la sesión iniciada en la entidad que representa, y el nodo de entidad envía su primer mensaje a ese código de contacto: un `presentation-request` con el formulario y su código de un solo uso, firmado por la entidad. El QR solo lleva una clave P-256, así que ese primer mensaje MUST NOT llevar datos personales. Todo es híbrido a partir de la respuesta de la wallet ([criptografía](../cryptography/index.md)).
+2. El gestor lo escanea con la cámara del ordenador desde la **consola de entidad**, con la sesión iniciada en la entidad que representa, y el nodo de entidad envía su primer mensaje a ese código de contacto: un `presentation-request` con el formulario y su código de un solo uso, firmado por la entidad. El QR solo lleva una clave P-256, así que ese primer mensaje MUST NOT llevar datos personales. Todo es híbrido a partir de la respuesta de la wallet ([criptografía](../cryptography/index.md)). El mensaje va dirigido (`to`) al `did:key` del QR, abre un hilo nuevo, se cifra con `ECDH-ES+A256KW` para esa clave (`kid` `<did:key>#<su valor multibase>`) y viaja en un `forward` cuyo `next` es ese `did:key`, al Mediator Node de `mailbox`.
 3. La wallet comprueba la identidad de la entidad (Almena Trust) y muestra a la persona quién es, que MAY rechazarla. Si la persona acepta, la wallet responde con el `request` de ese formulario, en el mismo hilo y desde su did:peer:4 estable para esa entidad, y descarta el código de contacto. Si la relación es nueva, ese `request` es su primer mensaje (sección "Primer contacto"); si ya existía, continúa (una relación por entidad).
 4. Si no había relación, existe cuando la entidad da su respuesta final a ese `request`, como en cualquier primer contacto (sección "Primer contacto"), y esa respuesta lleva el recibo de `relationship.created`; si ya existía, no se escribe ningún registro nuevo. A partir de ahí el intercambio sigue el flujo normal.
 
@@ -331,6 +331,8 @@ Pueden consumirlo **holders personas** (desde su wallet) y **holders entidades**
 7. **Plazo orientativo** (MAY).
 8. **Firma** de la entidad con su clave de emisión.
 
+**Formulario en JSON.** Los miembros del documento firmado, además de `type`, `entity`, `time` y `version`, que escribe el nodo ([la red, 6.4.3](../framework/network.md)): `code`; `default_lang`; `title` y `description`, objetos de etiqueta BCP 47 a texto; `fields`, una lista donde cada campo lleva `code`, `catalogue` (con `catalogue_version`) o `type`, `required`, `purpose` y `label` (objetos traducidos), `options` en una lista cerrada y `formats` y `max_size` en un adjunto; `credentials`, la consulta DCQL (un objeto con `credentials` y, opcionalmente, `credential_sets`); `paths`, una lista de `{code, label, fields, credentials}`; `receives`, el `vct` que la persona puede recibir; y `deadline`, el plazo orientativo como duración ISO 8601. Solo son obligatorios `code`, `default_lang`, `title`, `description` y `fields`.
+
 **Versiones activas.**
 
 1. Cada formulario (cada código) tiene **una sola versión activa**. Publicar una versión nueva desactiva la anterior. Una entidad MAY tener tantos formularios como quiera, también varios para el mismo tipo de credencial. Las solicitudes nuevas MUST usar la versión activa; las que ya se enviaron con la anterior se procesan con la versión que usaron.
@@ -347,6 +349,24 @@ Pueden consumirlo **holders personas** (desde su wallet) y **holders entidades**
 Cómo funcionan la consola de entidad y las wallets de los gestores está en el [cliente](../client/index.md). Aquí se definen los mensajes.
 
 **Credencial de gestor.** La emite la entidad con el flujo normal de emisión, sobre su relación con la persona: es una credencial de tipo `urn:almena:vct:manager:1` que lleva la entidad, las claves públicas del gestor para esa entidad y, opcionalmente, un nombre o un rol. Se emite en una sola copia, atada a una clave de titular del chip seguro del dispositivo del gestor. Retirar a un gestor la revoca (`credential.revoked`).
+
+| Claim | Contenido |
+|---|---|
+| `iss` | El did:keri de la entidad; firmada con una de sus claves de emisión (`kid` `<did:keri>#issuing-<n>`). |
+| `manager_key` | La clave del gestor tal como está en el KEL, en CESR. |
+| `next_digest` | El compromiso de la clave siguiente del gestor (pre-rotación KERI), para que la entidad siga reconociendo al gestor tras una rotación ordinaria sin reemitir la credencial. |
+| `name`, `role` | Opcionales, texto libre elegido por la entidad. |
+| `holder_key_storage` | Siempre `hardware` ([cliente](../client/index.md)). |
+| `iat`, `vct`, `cnf`, `status` | Como en cualquier credencial; no tiene `exp`. |
+
+Todos los claims van siempre revelados (sin divulgación selectiva), porque un gestor actúa en público en nombre de la entidad.
+
+Antes de emitirla, el nodo de entidad MUST comprobar la `proof` del `request`: una firma válida con `key`, `entity` igual a su propio AID, `did` igual al remitente del mensaje y un `iat` de hace 24 horas como mucho. Sin invitación, `key` MUST ser una clave actual del KEL de la entidad. Así la relación queda atada a la clave de gestor y conocer el identificador de la entidad no basta para obtener la credencial.
+
+**Reemisión de la credencial de gestor.** Una relación tiene una sola credencial de gestor en vigor: cuando la entidad emite una nueva sobre ella, revoca las anteriores (`credential.revoked`, cuyos recibos van en el mismo `issue`). Hay dos casos:
+
+1. **Tras una rotación.** Cuando una rotación queda firmada, la entidad emite una credencial de gestor nueva a cada gestor que reveló su clave en ella, con esa clave como `manager_key`, su nuevo compromiso como `next_digest` y la misma clave de titular, en un `issue` que abre un hilo nuevo. Así `next_digest` siempre va una rotación por delante.
+2. **A petición del gestor.** Un gestor MAY pedir una nueva en cualquier momento, por ejemplo desde un dispositivo nuevo, con un `request` que lleva `manager` (`key` y `proof`), como para la primera.
 
 **Inicio de sesión en la consola.** Es una verificación en la que la consola actúa como verificador en nombre de la entidad. La consola no tiene relación con la persona, así que la petición viaja en el QR, como en el mostrador, en sentido contrario.
 
@@ -378,10 +398,10 @@ sequenceDiagram
 
 **Aprobaciones.** La consola solo prepara operaciones. El nodo de entidad pide las firmas de los gestores sobre su relación con la entidad y ejecuta la operación cuando alcanza el umbral del flujo de aprobación (o del KEL, si es un evento del KEL).
 
-1. El nodo de entidad envía un `approval-request` a la wallet de cada gestor que deba aprobar.
+1. El nodo de entidad envía un `approval-request` a la wallet de cada gestor que puede aprobar según la regla y tiene una credencial de gestor activa, incluido el gestor que preparó la operación, porque la consola no firma nada.
 2. La wallet muestra al gestor la entidad, la operación y sus consecuencias, y pide la verificación local del usuario.
 3. El gestor responde con un `approval` firmado con su clave de gestor, o la rechaza.
-4. Con suficientes aprobaciones, el nodo de entidad ejecuta la operación (si es un evento del KEL, lo publica) y la anota en el registro de auditoría interno.
+4. Con suficientes aprobaciones, el nodo de entidad ejecuta la operación (si es un evento del KEL, lo publica) y la anota en el registro de auditoría interno. La operación queda rechazada en cuanto los gestores que no han respondido ya no pueden alcanzar el umbral, y caduca en `expires`.
 
 ```mermaid title="Aprobación de una operación desde las wallets de los gestores"
 sequenceDiagram
@@ -447,7 +467,7 @@ Todo mensaje lleva la cabecera estándar de DIDComm v2: `id` (único), `type` (t
 | `holder_keys` | si el formulario indica lo que puede recibir una persona, y con `manager` | Las 10 claves públicas de titular, una por copia del lote (una sola para una credencial de gestor, que tiene una sola copia). |
 | `holder_key_storage` | con `holder_keys` | Dónde guarda la wallet esas claves: `hardware` (chip seguro) o `software`. Es una declaración, que el emisor escribe en cada copia ([cliente](../client/index.md)). |
 | `presentations` | si el formulario o el camino elegido piden credenciales | Las presentaciones (solo los datos necesarios), cada una con su Key Binding JWT con el nonce de la entidad. |
-| `manager` | en la petición de una credencial de gestor, que no tiene formulario | En una invitación, el `code` de un solo uso de la invitación, la clave pública de gestor (`key`) para esa entidad y el digest de su clave siguiente (`next`, pre-rotación KERI). Vacío para el gestor fundador y tras una recuperación, porque la clave ya está en el evento del KEL que firmó ([cliente](../client/index.md)). |
+| `manager` | en la petición de una credencial de gestor, que no tiene formulario | La clave pública de gestor (`key`) para esa entidad, en CESR, y una prueba (`proof`) de que el solicitante la controla: un JWS compacto firmado con esa clave (`alg` `ES256`, `typ` `urn:almena:manager-proof:1`, `kid` la clave en CESR) cuyo payload lleva `entity` (el did:keri de la entidad), `did` (el did:peer:4 del solicitante en su forma corta) e `iat`. En una invitación lleva además el `code` de un solo uso de la invitación y el digest de su clave siguiente (`next`, pre-rotación KERI). El gestor fundador y un gestor tras una recuperación envían solo `key` y `proof`, porque la clave ya está en el evento del KEL que firmaron ([cliente](../client/index.md)). |
 
 ### Campos de `presentation-request`
 
@@ -474,7 +494,7 @@ Si la entidad no acepta, en una emisión o en una verificación, responde con un
 2. **`cancel`:** solo el hilo del `request` que se retira. Si la entidad ya respondió, contesta con un problem report.
 3. **`close`:** un motivo opcional; `erase` (true), si la persona pide la supresión de sus datos; y `revoke` (true), si sus claves pueden estar en manos de otro. La entidad es responsable del registro `relationship.ended`. Si cierra la persona, la entidad confirma con un `ack` que lleva el recibo. Si cierra la entidad, el recibo va en el propio `close`. Con `erase`, la entidad MUST borrar las sales de los registros de esa relación, salvo las que la ley le obligue a conservar ([la red, 7.4](../framework/network.md)). Con `revoke`, la entidad MUST revocar las credenciales y los permisos de token que emitió en esa relación, con sus registros `credential.revoked` o `token.revoked`, cuyos recibos van en el mismo `ack` ([incidentes, 4](../framework/incidents.md)).
 4. **`mailbox-change`:** el buzón nuevo, escrito como `mailbox`, y desde cuándo vale. El buzón antiguo se mantiene hasta que se vacía, con un máximo de 30 días.
-5. **`refill`:** qué credencial se repone (una referencia a la emisión original) y 10 claves públicas de titular nuevas, con su `holder_key_storage`. El emisor responde con un `issue`: un lote nuevo de la misma credencial, con el mismo estado y la misma caducidad. No genera un registro nuevo, porque es la misma credencial.
+5. **`refill`:** `issuance`, la referencia a la emisión original de la credencial que se repone, y `holder_keys`, 10 claves públicas de titular nuevas, con su `holder_key_storage`. El emisor responde con un `issue` que lleva `credentials` y el mismo `issuance`: un lote nuevo de la misma credencial, con el mismo estado y la misma caducidad. No genera un registro nuevo, porque es la misma credencial, así que el `issue` no lleva `receipts`. Si la emisión no existe o se hizo en otra relación, el emisor responde `not_found`; si está revocada, `credential_revoked`. La credencial de gestor, que tiene una sola copia, no se repone: el gestor pide una nueva (sección "Gestión de entidades").
 
 ### Campos de los mensajes del token
 
@@ -503,18 +523,21 @@ La referencia al aviso de incidente publicado en la red y la lista de emisiones 
 | `entity` | MUST | El did:keri de la entidad. |
 | `operation` | MUST | El código de la operación ([interfaz, 10.3](../interface/index.md)). |
 | `content` | MUST | El `content` de la operación, tal como lo preparó la consola. |
-| `event` | si es un evento del KEL | El evento del KEL que hay que firmar, serializado en CESR. |
+| `event` | si es un evento del KEL | El evento del KEL que hay que firmar, serializado en CESR. En `entity.create` lleva dos eventos, el de inicio y el que sella la primera configuración, uno tras otro. |
 | `expires` | MUST | Hasta cuándo se puede aprobar (UTC). |
 | `digest` | MUST | SHA-256 en base64url, sin relleno, del JCS del objeto con `approval_id`, `entity`, `operation`, `content`, `event` (si lo hay) y `expires`. |
 | `summary` | MUST | Una descripción en lenguaje claro de lo que cambia. |
-| `rule` | MUST | La regla que se aplica (el umbral del KEL, o la regla del flujo de aprobación) y quién más tiene que aprobar ([cliente, Aprobaciones](../client/index.md)). |
+| `rule` | MUST | La regla que se aplica ([cliente, Aprobaciones](../client/index.md)): con el umbral del KEL, `{"kel_threshold", "approvers"}` (el umbral `kt` tal como está en el KEL y sus claves actuales, en CESR); con una regla del flujo de aprobación, `{"approvers", "min"}`, copiados de la regla. |
 
 2. **`approval`** (gestor → entidad): va en el hilo del `approval-request` y lleva:
    1. **`jws`** (MUST): una JWS compacta firmada con la clave de gestor (`alg` `ES256`, `typ` `urn:almena:approval:1`, `kid` la clave pública del gestor tal como aparece en el KEL, en CESR). Su carga lleva `approval_id`, `entity`, `operation`, `digest`, `decision` (`approve` o `reject`) e `iat`. Un rechazo también se firma.
-   2. **`event_signature`** (si la decisión es `approve` y hay `event`): la firma indexada del gestor sobre el evento del KEL, en CESR, que es la que KERI exige para ese evento.
+   2. **`event_signature`** (si la decisión es `approve` y hay `event`): la firma indexada del gestor sobre el evento del KEL, en CESR, que es la que KERI exige para ese evento. Cuando `event` lleva varios eventos, es una lista con una firma por evento, en el mismo orden.
+   3. **`rotation`** (en la primera ronda de una rotación, si la decisión es `approve`): `{key, next}`, la clave siguiente del gestor, que se revela y pasa a ser su clave actual, y el digest de su nueva clave siguiente.
+
+**Rotaciones en dos rondas.** Una rotación KERI no se puede armar hasta conocer la clave nueva de cada gestor. En la primera ronda el `approval-request` no lleva `event` y cada gestor que aprueba añade `rotation`. Cuando las claves reveladas cumplen el `nt` anterior, el nodo arma el evento de rotación y envía un segundo `approval-request` con `event`, que esos gestores firman con la clave revelada. Un gestor que no participa conserva su clave actual y su digest siguiente sin revelar, y la clave de respaldo sigue en reserva. `manager.remove` y la rotación que añade a un gestor invitado siguen estas dos rondas; el gestor invitado recibe su credencial de gestor cuando se publica el evento.
 
 **Comprobaciones.** La wallet MUST recalcular `digest` y rechazar la solicitud si no coincide o si `expires` ya pasó. Lo que muestra al gestor MUST salir de `operation`, `content` y `event`, no solo de `summary`, que escribe el nodo. Si hay `event`, la wallet MUST comprobar que es el que describe `content` y que continúa el KEL vigente de la entidad. El nodo de entidad MUST comprobar cada `jws` con la clave del gestor en el KEL vigente y MUST guardarla en la auditoría interna, junto con el `approval-request` al que responde ([red, 7.2](../framework/network.md)).
-3. **`session-end`** (gestor → entidad): la sesión de la consola que hay que cerrar (la clave de sesión que usó).
+3. **`session-end`** (gestor → entidad): `session`, el `did:key` de la clave de sesión de la sesión de la consola que hay que cerrar. El nodo de entidad MUST cerrarla solo si se abrió con una credencial de gestor emitida por la relación de la que viene el mensaje.
 
 El inicio de sesión en la consola usa los mensajes `presentation-request` fuera de banda y `request` del intercambio, con los campos adicionales de la clave de sesión y el buzón temporal de la consola.
 

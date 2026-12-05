@@ -45,6 +45,14 @@ Normalmente **inicia la relación el holder**, porque necesita una credencial pa
 
 Cuando es la entidad quien da el primer paso, usa un enlace `almena://invite` que lleva su did:keri ([registros, 7](../framework/registries.md)); a partir de ahí el proceso sigue igual desde el paso 2. En un mostrador es al revés: la persona muestra un QR y la entidad escribe primero ([protocolos](../protocols/index.md)).
 
+### 3.2. Buzones en un Mediator Node
+
+1. **El DID del mediador.** Un Mediator Node se direcciona como `did:keri:<su AID>`. Su DID document se construye a partir de su ficha de nodo vigente ([la red, 8.1](../framework/network.md)): su `encryption_key` como única clave `keyAgreement`, con `id` `#enc-<AID>`, y un servicio `DIDCommMessaging` cuyo `serviceEndpoint.uri` es su `didcomm_url`. Todo nodo lo sirve en `GET /1.0/identifiers/{did}` (sección 6). Es el `routing_did` que el mediador devuelve en `mediate-grant`.
+2. **Qué es un buzón.** Un buzón es una mediación que el mediador concede a un DID, su **dueño**: el did:peer:4 de la relación para una persona, el did:keri para una entidad. El dueño añade y quita con `recipient-update` los DID cuyos mensajes van a él; un `forward` cuyo `next` es uno de ellos se deja en ese buzón.
+3. **Peticiones firmadas.** Los mensajes al mediador se cifran para él sin autenticar al remitente ([criptografía, 3](../cryptography/index.md)), así que los mensajes de Coordinate Mediation 3.0, Message Pickup 3.0 y `push-set` MUST ir **firmados** (JWS) antes de cifrarse, con una clave del DID dueño: una clave `authentication` del did:peer:4 para una persona, y una clave de la configuración vigente de la entidad para una entidad ([la red, 6.4.2](../framework/network.md)). El mediador MUST rechazar cualquier otro. Un `forward` no necesita firma.
+4. **Prueba de trabajo** ([la red, 10](../framework/network.md)). Un `mediate-request` sin prueba recibe un problem report `pow_required` cuyo cuerpo lleva `challenge` (32 bytes aleatorios) y `difficulty`. El remitente repite la petición con `"pow": {"challenge", "nonce"}` en su cuerpo, ambos en base64url, y el mediador comprueba que el SHA-256 de los bytes de `challenge` seguidos de los de `nonce` empieza por al menos `difficulty` bits a cero. Un reto vale una sola vez y durante 5 minutos. Bajo carga, un `forward` puede recibir la misma respuesta y llevar `pow` en su cuerpo de la misma forma.
+5. **Respuestas.** Un mensaje que lleva `return_route: all` en su cabecera recibe la respuesta del mediador en la misma respuesta HTTP o conexión WebSocket, cifrada para las claves `keyAgreement` del dueño; si no, el mediador responde `202 Accepted` con el cuerpo vacío.
+
 ## 4. Recogida de mensajes
 
 - La wallet recoge sus mensajes con **Message Pickup 3.0**, en sus dos modos:
@@ -77,6 +85,7 @@ sequenceDiagram
 
 - Un nodo mediador MUST ofrecer **HTTPS** para enviar y recoger mensajes.
 - Un nodo mediador SHOULD ofrecer **WebSocket** sobre TLS para la recogida en vivo mientras la aplicación de la wallet está abierta.
+- **Rutas.** Los mensajes se envían con `POST /1.0/didcomm` y el tipo `application/didcomm-encrypted+json`; esa URL es la `didcomm_url` de la ficha del mediador ([la red, 8.1](../framework/network.md)). El WebSocket está en `/1.0/didcomm/ws`, con los mismos mensajes, uno por trama. Un mensaje rechazado antes de leerlo (demasiado grande, un buzón lleno, sin la prueba de trabajo) se responde por HTTP con Problem Details y su código (sección 9).
 - Las conexiones TLS SHOULD usar un **intercambio de claves híbrido** que combine ML-KEM-768 con X25519 o P-256. El contenido DIDComm ya va protegido de extremo a extremo (sección 2); así se protegen también los metadatos.
 - Las URLs de servicio de los mediadores de una entidad se publican en su DID document; las de los mediadores de una persona solo se envían a la otra parte dentro de la relación (primer mensaje y `mailbox-change`).
 
@@ -90,8 +99,8 @@ sequenceDiagram
 
 | Ruta | Devuelve |
 |---|---|
-| `GET /1.0/identifiers/{did}` | El DID document de una entidad, con el KEL y la configuración vigente con los que se construye y, si la hay, la prueba de duplicidad ([la red, 1.2 y 6.4.2](../framework/network.md)). |
-| `GET /1.0/directory?q=…` | Resultados de búsqueda en el directorio de entidades. La resuelve un Archive Node; los demás nodos la reenvían. |
+| `GET /1.0/identifiers/{did}` | El DID document de una entidad, con el KEL y la configuración vigente con los que se construye y, si la hay, la prueba de duplicidad ([la red, 1.2 y 6.4.2](../framework/network.md)); para un Mediator Node, el documento construido a partir de su ficha (3.2). |
+| `GET /1.0/directory?q=…` | Resultados de búsqueda en el directorio de entidades. La resuelve un Archive Node; los demás nodos la reenvían ([nodo, 2.5](../node/index.md)). |
 | `GET /1.0/directory/{did}` | La entrada de una entidad en el directorio. |
 | `GET /1.0/trust/{did}` | Las credenciales de Almena Trust sobre esa entidad. |
 | `GET /1.0/forms/{hash}` | Una versión de un formulario, por su hash en la red ([la red, 1.1](../framework/network.md)). |
@@ -102,8 +111,13 @@ sequenceDiagram
 | `GET /1.0/info` | Las versiones que soporta el nodo y su funcionalidad complementaria (sección 8). |
 | `GET /1.0/nodes` | El directorio de nodos, de la copia local del nodo ([la red, 8.1](../framework/network.md)), incluidos los Mediator Nodes para la asignación al azar. Cada ficha llega con los primeros acuses de sus custodios y las evidencias sobre ese nodo ([la red, 6.2.2 y 8.1](../framework/network.md)). |
 
+- **Respuestas.** Son JSON (`application/json`) salvo `GET /1.0/info`:
+  - **Datos** (`directory/{did}`, `trust/{did}`, `forms/{hash}`, `status/…`, `vct/…` y `records/{did}/{hash}`): `{"key", "data", "acks"}`, el mismo cuerpo que el mensaje `data` entre nodos ([nodo, 6.3](../node/index.md)). `data` es el JWS tal como se publicó, y `acks` son los `publish-ack` de sus custodios, que en un registro dicen si llegó tarde. En `records/{did}/{node}/{seq}`, `data` es la lista de todos los registros distintos de esa posición.
+  - **`identifiers/{did}`:** un DID Resolution Result (DIF DID Resolution) con `didDocument`, `didDocumentMetadata` y `didResolutionMetadata`. El documento sigue el perfil de resolución de Almena ([la red, 6.4.2](../framework/network.md)): las claves de firma del KEL y las claves de la configuración actual con sus `id`, todas de tipo `JsonWebKey`; y un servicio `DIDCommMessaging` por cada mediador, con su `endpoint` como `serviceEndpoint.uri`. Los metadatos llevan `kel` (el KEL como flujo CESR), `configuration` (el texto JCS de la versión actual) y, si la hay, `duplicity`, para que quien resuelve compruebe el documento con ellos.
+  - **`directory?q=…`:** `{"results": [{"key", "data", "acks"}], "next"}`, como mucho 50 resultados por página; `after=<next>` pide la siguiente. Busca en `legal_name`, `trade_name`, `domain`, `sector` y `country` de las fichas vigentes, sin distinguir mayúsculas ni tildes; cada palabra de `q` debe aparecer.
+  - **`nodes`:** `{"entries": [{"data", "acks", "evidence"}]}`, donde `acks` son los primeros acuses de cada ficha ([la red, 6.2.2](../framework/network.md)).
 - **De una referencia a una ruta.** Las credenciales y los enlaces citan los datos de la red por su hash o por su nombre ([la red, 1.2](../framework/network.md)), y la wallet los convierte en una ruta: el hash de un formulario va a `forms/{hash}`; el `status.uri` de una credencial, `urn:almena:data:status-list:1:<AID>:<número>`, va a `status/{AID}/{número}`; y un `vct` va a `vct/{vct}`, codificado para URL.
-- **Publicación de un registro.** Como única excepción a la solo lectura, todo nodo MUST aceptar `POST /1.0/records` con un registro de actividad firmado por una entidad, entregarlo a sus custodios y devolver sus acuses o el rechazo con su motivo. La wallet lo usa para publicar un recibo que la entidad no publicó ([la red, 7.1](../framework/network.md)).
+- **Publicación de un registro.** Como única excepción a la solo lectura, todo nodo MUST aceptar `POST /1.0/records` con un registro de actividad firmado por una entidad, entregarlo a sus custodios y devolver sus acuses o el rechazo con su motivo. El cuerpo de la petición es el JWS del registro (`application/jose`); el nodo lo publica por su hash y por su posición, y responde `{"key", "acks"}` con los acuses de los custodios de su hash, o un Problem Details con el motivo que dieron los custodios. La wallet lo usa para publicar un recibo que la entidad no publicó ([la red, 7.1](../framework/network.md)).
 - Las auditorías internas de las entidades y los buzones **no** tienen ruta pública.
 - La wallet MUST verificar lo que recibe, por hash y por firma (ver [la red, 1.1](../framework/network.md)). No confía en el nodo que responde.
 
@@ -119,22 +133,52 @@ Una wallet en un móvil no siempre está conectada. Para despertarla hace falta 
 - El aviso MUST estar **vacío**: solo significa "hay mensajes". No lleva contenido, remitente ni tipo de mensaje.
 - El nodo mediador que aloja el buzón MUST NOT conocer el token del sistema operativo. Solo lo conoce el servicio de push de la wallet.
 - **Contra avisos falsos.**
-  - Al registrar la URL, la wallet indica a su servicio de push qué Mediator Node puede usarla. El servicio MUST aceptar solo avisos **firmados con la clave de ese nodo**, al estilo de VAPID en Web Push.
-  - El servicio SHOULD limitar los avisos a **uno por buzón y minuto**, y agrupar los que lleguen de más.
+  - Al registrar la URL, la wallet indica a su servicio de push qué Mediator Node puede usarla. El servicio MUST aceptar solo avisos **firmados con la clave de ese nodo**, con VAPID ([RFC 8292](https://www.rfc-editor.org/rfc/rfc8292)) como se describe en 7.1.
+  - El mediador MUST enviar como mucho **un aviso por buzón y minuto**; los mensajes que llegan dentro de ese minuto se agrupan en **un solo aviso al final**. El servicio SHOULD aplicar el mismo límite.
   - Si un mediador abusa, la wallet retira su URL y el servicio la invalida.
 - El push es **opcional**. Una wallet sin push sigue siendo conforme: recoge sus mensajes cuando se abre.
+
+### 7.1 Formato del aviso
+
+- La `push_url` MUST ser `https://`. El mediador MUST rechazar cualquier otra con `invalid_format`.
+- El aviso es un `POST` a la `push_url` con el **cuerpo vacío** y estas cabeceras:
+  - `TTL`: segundos que el servicio guarda el aviso si el dispositivo no está accesible (por ejemplo `86400`).
+  - `Urgency` (RFC 8030): `normal`.
+  - `Authorization: vapid t=<JWT>, k=<clave>` (RFC 8292).
+- El JWT es un JWS compacto con `alg` `ES256`, firmado con la **clave actual del AID del nodo**, con `kid` `<AID>#<s>` como cualquier dato firmado por un nodo ([la red, 1.1](../framework/network.md)). Claims:
+  - `aud`: origen de la `push_url` (esquema, host y puerto si no es el de por defecto).
+  - `exp`: caducidad, como mucho **24 horas** después de firmarlo.
+  - `sub`: el DID del mediador, `did:keri:<AID>` (3.2).
+- `k` es esa misma clave pública P-256, sin comprimir y en base64url.
+- El servicio MUST comprobar que `k` es la clave actual del AID registrado para esa URL, leyendo su KEL de la red, y que el JWT es válido para ella, no ha caducado y lleva su propio origen como `aud`. Si no, responde `401` o `403`.
+- Una respuesta `404` o `410` significa que la URL ya no existe: el mediador MUST quitarla del buzón. Otros fallos no la cambian.
+
+### 7.2 Registro de una URL push
+
+La cartera obtiene cada URL push del Push Node de su publicador ([nodo, 3.3](../node/index.md)), en la URL de lectura que ese nodo declara en el directorio de nodos. Las rutas reciben y devuelven JSON, con los errores como en la sección 9.
+
+| Ruta | Resultado |
+|---|---|
+| `POST /1.0/push/registrations` | Registra un destino. Cuerpo: `platform` (el servicio de notificaciones del sistema operativo; `apns` en esta versión), `token` (el token de notificaciones del dispositivo), `environment` (`production` o `development`) y `mediator` (el AID del único Mediator Node que puede enviarle avisos). Responde `201` con `push_url` y `secret`. |
+| `DELETE <push_url>` | Borra el registro, con `Authorization: Bearer <secret>`. Responde `204`. |
+| `POST <push_url>` | Recibe un aviso (7.1). Responde `201` cuando lo acepta, `401` o `403` cuando la `Authorization` no es válida (7.1), `404` o `410` cuando la URL no existe y `429` si pasa de un aviso por minuto. |
+
+- La cartera registra **una URL por relación** (7), así que cada una es opaca y única. La `push_url` es `https://<URL de lectura del Push Node>/1.0/push/<id>`, con `id` de 16 bytes aleatorios en base64url; el nodo guarda solo el hash del `secret`.
+- El aviso que el Push Node entrega al sistema operativo tampoco **lleva contenido**: solo despierta a la cartera para que recoja sus buzones.
+- Cuando el sistema operativo indica que el token ya no es válido, el Push Node borra el registro y los avisos a esa URL reciben `410`, así que el mediador la quita (7.1).
+- Cuando el sistema operativo renueva el token, la cartera se registra de nuevo, envía la URL nueva al mediador con `push-set` y borra el registro antiguo.
 
 ## 8. Versión y capacidades
 
 Wallet y nodo anuncian la versión y las capacidades que soportan (principio P9):
 
 1. **Versión en la ruta.** Las rutas llevan la versión (`/1.0/…`). Un cambio incompatible usa una ruta nueva (`/2.0/…`), y un nodo SHOULD seguir sirviendo la anterior durante un periodo de transición.
-2. **Ruta de información.** Todo nodo MUST ofrecer `GET /1.0/info`, pública y firmada con la clave del nodo, con las versiones que soporta, los algoritmos de firma y cifrado que admite y su funcionalidad complementaria si la tiene.
+2. **Ruta de información.** Todo nodo MUST ofrecer `GET /1.0/info`, pública y firmada con la clave del nodo, con las versiones que soporta, los algoritmos de firma y cifrado que admite y su funcionalidad complementaria si la tiene. Es un JWS compacto (`application/jose`) firmado como en [la red, 1.1](../framework/network.md) (*Firmado por un nodo*), cuya carga es `{"type": "urn:almena:data:node-info:1", "aid", "spec": <versión de la especificación>, "versions": ["1.0"], "algorithms": {"sign": [...], "encrypt": [...]}, "function": <su funcionalidad complementaria, o null>, "time": <RFC 3339 en UTC>}`.
 3. **Mensajería.** Wallet y mediador descubren los protocolos DIDComm que soporta el otro con **Discover Features 2.0**.
 
 ## 9. Errores
 
-1. **Formatos.** Las rutas de lectura devuelven los errores como *Problem Details* de HTTP ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)). Los mensajes usan los **informes de problemas de DIDComm v2**.
+1. **Formatos.** Las rutas de lectura devuelven los errores como *Problem Details* de HTTP ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), con `type` `urn:almena:error:<código>` y el código del catálogo también en `code`. Los mensajes usan los **informes de problemas de DIDComm v2**.
 2. **Un solo catálogo** de códigos para los dos canales, en inglés ([convenciones, 6](../conventions.md)). La wallet traduce el texto para la persona. El catálogo se versiona y puede crecer.
 
 | Código | Significado |
@@ -151,6 +195,7 @@ Wallet y nodo anuncian la versión y las capacidades que soportan (principio P9)
 | `clock_skew` | La hora se desvía más de lo permitido ([la red, 6.2.3](../framework/network.md)). |
 | `form_version_inactive` | La versión del formulario no es la vigente ([protocolos](../protocols/index.md)). |
 | `nonce_invalid` | El código de un solo uso ya se usó o ha caducado. |
+| `relay_full` | El Relay Node ya atiende tantos nodos como declara ([nodo, 6.8](../node/index.md)). |
 | `credential_revoked` | La credencial está revocada. |
 | `token_not_for_holder` | El token no pertenece a quien lo presenta. |
 | `request_rejected` | La entidad rechaza la solicitud; MAY incluir un motivo. |
@@ -191,36 +236,43 @@ Cuelgan de la URL de lectura del nodo, como las rutas de lectura (sección 6).
 | `GET /1.0/manage/entity` | El estado de la entidad: su KEL, su configuración vigente y sus gestores. |
 | `GET /1.0/manage/{collection}` | Lee el almacén de la entidad, paginado con `?after=<id>`. Colecciones: `requests` (solicitudes recibidas y su estado), `relationships`, `credentials` (emitidas y en posesión), `forms`, `records` (sus registros de actividad con sus recibos) y `audit` (la auditoría interna). Cada elemento lleva su id, su estado y el objeto original (el mensaje DIDComm, la SD-JWT VC, el JWS del registro…). |
 | `POST /1.0/manage/operations` | Prepara una operación de 10.3. El nodo responde con su id y, si necesita aprobación, envía los mensajes `approval-request` ([protocolos](../protocols/index.md)). |
-| `GET /1.0/manage/operations/{id}` | El estado de una operación: `pending`, `done`, `rejected` o `expired`, con las aprobaciones recibidas. |
+| `GET /1.0/manage/operations/{id}` | El estado de una operación: `pending`, `done`, `rejected`, `expired` o `failed` (aprobada, pero su ejecución falló), con las aprobaciones recibidas y, en una operación que lo produce, su resultado (`result`). |
+| `POST /1.0/manage/operations/{id}/approvals` | Entrega un `approval` ([protocolos](../protocols/index.md)) que reenvía la consola, como `{"approval": …}`. Solo en modo `create`, en el que el gestor fundador aún no tiene relación con la entidad: la consola pasa el `approval-request` a la wallet por el canal de la sesión y reenvía la respuesta. |
 | `GET /1.0/manage/events` | WebSocket de cambios en vivo (10.1). |
 
 **Apertura de sesión.** El cuerpo de `POST /1.0/manage/sessions` lleva `mode` (`manager`, `create` o `recover`), las claves públicas `session_key` y `reply_key` y:
 
-- en modo `manager`, las presentaciones de la credencial de gestor que entregó la wallet (punto 2 de esta sección), cuyo Key Binding JWT tiene como `aud` el `did:key` de la clave de sesión;
+- en modo `manager`, `presentations` (las presentaciones de la credencial de gestor que entregó la wallet, punto 2 de esta sección, una por entidad elegida) y `nonce` (el del QR de inicio de sesión). El nodo usa la presentación que emitió su propia entidad y MUST comprobar: la firma de la entidad con su clave `#issuing-n`, el tipo `urn:almena:vct:manager:1`, que no esté revocada y un Key Binding JWT con el `did:key` de la clave de sesión como `aud`, el `nonce` del cuerpo y un `iat` a no más de 5 minutos de su reloj. Cada `nonce` abre una sola sesión. El `manager_key` de la credencial MUST ser una clave actual del KEL o, tras una rotación normal, la clave a la que se comprometió su `next_digest`. Si el flujo de aprobación tiene una regla `session.open` (10.3), el nodo envía el `approval-request` y abre la sesión solo cuando se cumple esa regla: mientras tanto responde `202` con `"state": "pending"` y `"operation"` (el id de la operación `session.open`), y la sesión solo puede leer esa operación (`GET /1.0/manage/operations/{id}`) o cerrarse; cualquier otra ruta responde `request_rejected`. Si la operación se rechaza o caduca, la sesión se cierra. Abrir y cerrar una sesión van al registro interno de auditoría;
 - en modo `create`, y para vincular un nodo nuevo, el `binding_code` del nodo;
 - en modo `recover`, nada más: el nodo solo acepta la operación `kel.recover` (punto 3).
 
-El nodo MUST comprobar que la `session_key` del cuerpo es la clave que firma la petición. Responde con el id de la sesión, la entidad (si ya la hay) y la caducidad por inactividad.
+El nodo MUST comprobar que la `session_key` del cuerpo es la clave que firma la petición. Responde `{"session": <id>, "entity": <did:keri o null>, "expires": <hora UTC>}`: el id de la sesión, la entidad (si ya la hay) y la caducidad por inactividad, que cada petición de la sesión aplaza.
+
+**Lectura de una colección.** `GET /1.0/manage/{collection}` responde `{"items": [...], "next": <id o null>}`. Cada elemento es `{"id", "state", "object", "time"}`; el nodo decide el tamaño de página, y `?after=<next>` pide la siguiente; `next` es `null` en la última.
 
 ### 10.3. Operaciones de gestión
 
 El `type` de `POST /1.0/manage/operations` y lo que lleva su `content`. El mismo código va en el `approval-request` que reciben los gestores ([protocolos, gestión de entidades](../protocols/index.md)). Qué operaciones necesitan aprobación, y de quién, depende del flujo de aprobación de la entidad, guardado en su configuración; `config.update`, `kel.rotate`, `kel.recover`, `manager.remove` y `entity.create` son eventos del KEL y siempre necesitan el umbral del KEL ([cliente, Aprobaciones](../client/index.md)).
 
+En lo que publica ([la red, 6.4.3](../framework/network.md)), el nodo escribe él mismo `type`, `entity`, `time` y `version`: la versión es la anterior más uno, por entrada de directorio, por código de formulario y por `vct`. El `content` trae el resto del documento. Publicar un formulario pone su `{code, hash}` en la entrada de directorio y publicar un incidente añade su hash a `incidents`. Hasta que la entidad tiene entrada de directorio (`directory.update`), el nodo responde `request_rejected` a `form.publish`, `form.withdraw` e `incident.publish`.
+
 | Código | Operación | `content` |
 |---|---|---|
+| `directory.update` | Publica una versión nueva de la entrada de directorio de la entidad ([la red, 6.4.3](../framework/network.md)). | `legal_name`, `trade_name` (opcional), `country`, `sector`, `domain` y `languages`. El nodo mantiene `forms`, `trust` e `incidents`. |
 | `form.publish` | Publica una versión nueva de un formulario. | El documento del formulario, sin la firma. |
 | `form.withdraw` | Quita un formulario de la ficha del directorio. | El código del formulario. |
 | `vct.publish` | Publica una versión de los metadatos de un tipo de credencial. | Los metadatos. |
-| `request.respond` | Responde a una solicitud de un titular. | El hilo de la solicitud y la respuesta: `issue` (con los datos de la credencial), `result` o `reject` (con un motivo opcional). |
-| `counter.contact` | Inicia un intercambio en el mostrador. | El enlace `almena://contact` escaneado y el hash del formulario. |
+| `request.respond` | Responde a una solicitud de un titular. | `{thid, response, claims, exp, reason}`: el hilo de una solicitud en estado `pending` y la respuesta, `issue` (con `claims`, los datos de la credencial, y un `exp` opcional, en segundos desde 1970 UTC), `result` o `reject` (con un `reason` opcional). `issue` necesita un formulario con `receives`. Antes de que una solicitud llegue a `pending`, el nodo ya ha respondido por su cuenta: el `presentation-request` con el nonce si faltaban presentaciones, los errores de protocolo, la verificación de las presentaciones (firma del emisor, Key Binding JWT con el nonce y la entidad como `aud`, caducidad, revocación y los `vct` que pide la DCQL) y el `ack`. El resultado lleva `thid` y `state` (`issued`, `accepted` o `rejected`) y, con `issue`, `issuance`. |
+| `counter.contact` | Inicia un intercambio en el mostrador. | `{link, form}`: el enlace `almena://contact` escaneado, sin caducar, y el hash de un formulario activo de la entidad. El resultado lleva `thid`, el hilo en el que responde la wallet. |
 | `credential.revoke` | Revoca una credencial o un permiso de token. | La referencia a la emisión o al permiso, y un motivo opcional. |
-| `manager.invite` | Crea una invitación de gestor. | Un nombre o rol opcional; el nodo devuelve el enlace `almena://invite`. |
+| `manager.invite` | Crea una invitación de gestor. | Un nombre o rol opcional; una vez aprobada, el nodo devuelve el enlace `almena://invite` en el resultado de la operación (`result`, `{link}`), con un código de un solo uso que caduca a los 7 días. Cuando llega el `request` del invitado con `code`, `key` y `next`, el nodo prepara la rotación que añade esa clave (`kel.rotate`, protocolos). |
 | `manager.remove` | Quita a un gestor. | La clave del gestor en el KEL. |
-| `config.update` | Versión nueva de la configuración de la entidad. | Los cambios: nodos, claves de uso diario, mediadores y flujo de aprobación. |
-| `kel.rotate` | Rotación KERI (gestores o clave de respaldo). | Las claves nuevas, los umbrales y los resúmenes de las claves siguientes. |
+| `config.update` | Versión nueva de la configuración de la entidad. | `mediators` (AIDs de Mediator Nodes), `approvals` (las reglas nuevas), `bind` y/o `unbind`. `bind` es `{node, code}`: el AID de un nodo y el código de vinculación que dio su operador; el nodo de entidad pide a ese nodo, por el canal entre nodos de la entidad ([nodo, 6.7](../node/index.md)), que acepte el código y genere sus claves de uso diario, y añade el nodo y sus claves a `nodes` y `keys` (cada clave con el siguiente `n` libre de su uso). `unbind` es el AID de un nodo vinculado, que sale de `nodes` con sus claves; la entidad MUST conservar al menos un nodo vinculado. El nodo se vincula cuando se ve en la configuración en vigor, y se desvincula cuando una versión más reciente lo deja fuera. El nodo prepara la versión nueva y el evento de interacción que la sella, y los envía juntos como en `entity.create` (`content.configuration` y `event`); los gestores firman con sus claves actuales hasta cumplir `kt`. |
+| `kel.rotate` | Rotación KERI (gestores o clave de respaldo). | El cambio: claves que se quitan, claves que se añaden (con el digest de su clave siguiente) y el `kt` nuevo. Se aprueba en dos rondas (protocolos, mensajes de gestión). |
 | `kel.recover` | Rotación de recuperación con la clave de respaldo (solo en modo `recover`). | El evento de rotación, firmado con la clave de respaldo. |
-| `entity.create` | Alta de la entidad (solo en modo `create`). | Los mediadores y el resumen de la clave de respaldo; el nodo prepara el evento de inicio y el evento que sella la primera configuración ([cliente, alta de una entidad](../client/index.md)). |
+| `entity.create` | Alta de la entidad (solo en modo `create`). | `mediators` (los AID de los Mediator Nodes asignados), `manager_key` (la clave del gestor fundador, en CESR), `next_digest` (el compromiso de su clave siguiente) y `backup_digest` (el compromiso de la clave de respaldo). El nodo genera sus claves de uso diario, toma el `endpoint_sig` de cada mediador de su ficha de nodo y prepara el evento de inicio (`kt` `"1"`, `nt` `["1", "1"]` sobre la clave siguiente y la de respaldo), la primera configuración y el evento de interacción que la sella ([cliente, alta de una entidad](../client/index.md)). Responde `{"operation", "state": "pending", "approval_request"}`: el `approval-request` cuyo `content` lleva además `configuration` (el documento que se sella) y cuyo `event` lleva los dos eventos en un único flujo CESR. Cuando llega el `approval` (10.2), publica el KEL y la configuración y se vincula a la entidad. |
 | `incident.publish` | Publica un aviso de incidente. | El aviso ([incidentes, 6](../framework/incidents.md)). |
+| `session.open` | Abre una sesión de la consola en modo `manager` (solo como regla de aprobación; el nodo la prepara al pedirse la sesión, 10.2). | `manager_key` (la clave del gestor que inicia sesión, como en el KEL) y `session` (el `did:key` de la clave de sesión). |
 
 ## 11. Consideraciones de seguridad y privacidad
 

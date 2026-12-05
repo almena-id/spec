@@ -242,8 +242,8 @@ El inicio de sesión reutiliza el [flujo de verificación](../protocols/index.md
 4. La wallet de la persona genera su **clave de gestor** y su clave de pre-rotación para la entidad nueva.
 5. La consola genera la **clave de respaldo** de la entidad y muestra su hoja para imprimir (sección "Claves de gestor").
 6. La consola asigna a la entidad **3 mediadores al azar** del directorio de nodos ([la red, 6.1](../framework/network.md)). No pide testigos, porque Almena no los usa ([la red, 1.2](../framework/network.md)).
-7. La consola prepara el **evento de inicio** KERI: la clave de gestor, el compromiso de pre-rotación y el hash de la clave de respaldo, sin ningún sello. Con el AID que resulta de él, prepara la primera **configuración de la entidad**, con el nodo de entidad, sus claves y sus mediadores, y el **evento siguiente del KEL**, que lleva el sello de esa configuración ([la red, 6.4.2](../framework/network.md)). El gestor firma los dos eventos en su wallet con una sola aprobación, y el nodo de entidad publica el KEL y la configuración.
-8. Al firmar esos eventos, la wallet abre su relación con la nueva entidad: deriva su did:peer:4 y envía un `request` de la credencial de gestor. La entidad emite al gestor fundador su **credencial de gestor** por esa relación.
+7. La consola pide al nodo de entidad `entity.create` ([interfaz, 10.3](../interface/index.md)) y el nodo prepara el **evento de inicio** KERI: la clave de gestor, el compromiso de pre-rotación y el hash de la clave de respaldo, sin ningún sello. Con el AID que resulta de él, prepara la primera **configuración de la entidad**, con el nodo de entidad, sus claves y sus mediadores, y el **evento siguiente del KEL**, que lleva el sello de esa configuración ([la red, 6.4.2](../framework/network.md)). La consola pasa el `approval-request` a la wallet por el canal de la sesión; el gestor firma los dos eventos en su wallet con una sola aprobación, la consola la reenvía al nodo y el nodo de entidad publica el KEL y la configuración.
+8. Al firmar esos eventos, la wallet abre su relación con la nueva entidad: deriva su did:peer:4 y envía un `request` de la credencial de gestor, con su clave de gestor y una prueba firmada con ella ([protocolos](../protocols/index.md)). La entidad emite al gestor fundador su **credencial de gestor** por esa relación.
 9. La verificación por Almena Trust es un paso posterior y aparte.
 
 ```mermaid title="Alta de una entidad"
@@ -264,9 +264,12 @@ sequenceDiagram
     C->>M: Hoja de la clave de respaldo para imprimir (la consola no la guarda)
     M->>C: Confirma que la ha guardado
     C->>R: Lee el directorio de nodos y asigna 3 mediadores al azar
-    C->>W: Evento de inicio y evento que sella la configuración, para firmar
+    C->>N: entity.create (mediadores, clave de gestor, compromisos)
+    N-->>C: approval-request: evento de inicio y evento que sella la configuración
+    C->>W: approval-request, para firmar
     M->>W: Aprueba (biometría o PIN)
-    W->>N: Los dos eventos, firmados
+    W-->>C: approval: los dos eventos, firmados
+    C->>N: Reenvía la aprobación
     N->>R: Publica el KEL y la configuración
     W->>N: request: credencial de gestor (abre la relación)
     N->>W: issue: credencial de gestor
@@ -304,7 +307,7 @@ sequenceDiagram
 
 1. Desde la consola, un gestor crea una **invitación**: un enlace `almena://invite` con un código de un solo uso en su parámetro `manager` ([registros, 7](../framework/registries.md)), que viaja fuera de banda como enlace o código QR.
 2. El invitado la abre con su wallet, que crea o reutiliza su relación con la entidad, genera la clave de gestor para esa entidad y envía el `request` de la credencial de gestor con ese código y esa clave ([protocolos](../protocols/index.md)).
-3. La entidad comprueba el código y hace una **rotación** KERI que añade esa clave a sus firmantes, aprobada con el umbral M de N vigente desde las wallets de los gestores.
+3. La entidad comprueba el código y hace una **rotación** KERI que añade esa clave a sus firmantes, aprobada con el umbral M de N vigente desde las wallets de los gestores, en dos rondas ([protocolos](../protocols/index.md)). El código caduca a los 7 días.
 4. La entidad emite al nuevo gestor su **credencial de gestor**.
 5. Dar de baja a un gestor es otra rotación, más la revocación de su credencial.
 

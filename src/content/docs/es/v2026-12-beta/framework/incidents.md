@@ -74,7 +74,7 @@ Dato opcional de la red de tipo `urn:almena:data:incident:1` ([registros, 6](reg
 3. El **inicio estimado** del compromiso (UTC), si la entidad lo conoce.
 4. Un texto para las personas, traducido con etiquetas BCP 47, que la wallet les muestra.
 
-Se publica en la red como dato localizado por su hash, que queda ahí, y la entidad MUST añadir ese hash a la lista `incidents` de su entrada del directorio ([la red, 1.1.1](network.md)), de la que MUST NOT quitarlo. Un verificador MAY leer esa lista cuando verifica algo firmado con una clave que un aviso da como comprometida, y tener en cuenta el inicio estimado del compromiso.
+Su formato está en [la red, 6.4.3](network.md). Se publica en la red como dato localizado por su hash, que queda ahí, y la entidad MUST añadir ese hash a la lista `incidents` de su entrada del directorio ([la red, 1.1.1](network.md)), de la que MUST NOT quitarlo. Un verificador MAY leer esa lista cuando verifica algo firmado con una clave que un aviso da como comprometida, y tener en cuenta el inicio estimado del compromiso.
 
 El mensaje **`incident-notice`** (entidad → titular) lleva la referencia al aviso de incidente y la lista de emisiones que la entidad quiere reemitir para ese titular.
 

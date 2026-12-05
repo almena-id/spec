@@ -74,7 +74,7 @@ Optional network data of type `urn:almena:data:incident:1` ([registries, 6](regi
 3. The **estimated start** of the compromise (UTC), if the entity knows it.
 4. A text for persons, translated with BCP 47 tags, which the wallet shows them.
 
-It is published on the network as data located by its hash, which stays there, and the entity MUST add that hash to the `incidents` list of its directory entry ([network, 1.1.1](network.md)), from which it MUST NOT remove it. A verifier MAY read that list when it verifies something signed with a key that a notice lists as compromised, and take into account the estimated start of the compromise.
+Its format is in [network, 6.4.3](network.md). It is published on the network as data located by its hash, which stays there, and the entity MUST add that hash to the `incidents` list of its directory entry ([network, 1.1.1](network.md)), from which it MUST NOT remove it. A verifier MAY read that list when it verifies something signed with a key that a notice lists as compromised, and take into account the estimated start of the compromise.
 
 The **`incident-notice`** message (entity → holder) carries the reference to the incident notice and the list of issuances the entity wants to reissue for that holder.
 

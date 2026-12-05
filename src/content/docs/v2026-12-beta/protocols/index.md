@@ -27,7 +27,7 @@ The steps to find the entity, check its identity and choose the form are in the 
 **No prior handshake.** There is no prior exchange to create the connection: the relationship is born with the first message, which is already the form request.
 
 1. The first message MUST carry the person's **full did:peer:4** and their **mailbox** (so that the entity can reply), the reference to the form version, the filled-in fields, the attachments and the person's signature.
-2. The relationship exists from the moment the entity gives its **final response** to the first complete `request` (the one that carries the presentations, if the form asks for them): `issue`, `result` or a rejection. Intermediate messages (`ack`, `presentation-request`) do not create it. The same rule applies at a counter. At that moment the entity MUST write the `relationship.created` record ([network, 7.1.1](../framework/network.md)).
+2. The relationship exists from the moment the entity gives its **final response** to the first complete `request` (the one that carries the presentations, if the form asks for them): `issue`, `result` or a rejection. Intermediate messages (`ack`, `presentation-request`) do not create it, nor does a problem report for a protocol error (`invalid_format`, `invalid_signature`, `nonce_invalid`, `credential_revoked`, `form_version_inactive`, `not_found`), after which the holder MAY correct and resend the `request` in the same thread: only `request_rejected` is a rejection. A thread carries a single request; a complete `request` replaces the one that was waiting for its presentations. The same rule applies at a counter. At that moment the entity MUST write the `relationship.created` record ([network, 7.1.1](../framework/network.md)).
 3. If the entity does not respond, there is no relationship and no record, and the wallet SHOULD tell the person.
 
 **While it is being processed.**
@@ -140,7 +140,7 @@ sequenceDiagram
 **In person, at a counter.** Here the direction is reversed: the **person shows a QR code** in their wallet and a **manager** of the entity scans it.
 
 1. The QR code carries a **single-use contact code**, an `almena://contact` link with a temporary key, a mailbox and its expiry ([registries, 7](../framework/registries.md)), not the relationship identifier, because the wallet does not yet know which entity will scan it. It expires after a few minutes. Showing it is the person's consent for that entity to write to them.
-2. The manager scans it with the computer's camera from the **entity console**, signed in to the entity they represent, and the entity node sends its first message to that contact code: a `presentation-request` with the form and its one-time code, signed by the entity. The QR code only carries a P-256 key, so that first message MUST NOT carry personal data. Everything is hybrid from the wallet's reply onwards ([cryptography](../cryptography/index.md)).
+2. The manager scans it with the computer's camera from the **entity console**, signed in to the entity they represent, and the entity node sends its first message to that contact code: a `presentation-request` with the form and its one-time code, signed by the entity. The QR code only carries a P-256 key, so that first message MUST NOT carry personal data. Everything is hybrid from the wallet's reply onwards ([cryptography](../cryptography/index.md)). The message is addressed (`to`) to the `did:key` of the QR code, opens a new thread, is encrypted with `ECDH-ES+A256KW` for that key (`kid` `<did:key>#<its multibase value>`) and travels in a `forward` whose `next` is that `did:key`, to the Mediator Node of `mailbox`.
 3. The wallet checks the entity's identity (Almena Trust) and shows the person who it is; the person MAY reject it. If the person accepts, the wallet answers with the `request` of that form, in the same thread and from its stable did:peer:4 for that entity, and discards the contact code. If the relationship is new, that `request` is its first message (section "First contact"); if it already existed, it continues (one relationship per entity).
 4. If there was no relationship, it exists when the entity gives its final response to that `request`, as in any first contact (section "First contact"), and that response carries the receipt of `relationship.created`; if it already existed, no new record is written. From there the exchange follows the normal flow.
 
@@ -331,6 +331,8 @@ It can be consumed by **person holders** (from their wallet) and **entity holder
 7. **Indicative deadline** (MAY).
 8. **Signature** of the entity with its issuing key.
 
+**Form in JSON.** The members of the signed document, besides `type`, `entity`, `time` and `version`, which the node writes ([network, 6.4.3](../framework/network.md)): `code`; `default_lang`; `title` and `description`, objects from BCP 47 tag to text; `fields`, a list where each field carries `code`, `catalogue` (with `catalogue_version`) or `type`, `required`, `purpose` and `label` (translated objects), `options` for a closed list and `formats` and `max_size` for an attachment; `credentials`, the DCQL query (an object with `credentials` and, optionally, `credential_sets`); `paths`, a list of `{code, label, fields, credentials}`; `receives`, the `vct` the person may receive; and `deadline`, the indicative deadline as an ISO 8601 duration. Only `code`, `default_lang`, `title`, `description` and `fields` are required.
+
 **Active versions.**
 
 1. Each form (each code) has **a single active version**. Publishing a new version deactivates the previous one. An entity MAY have as many forms as it wishes, also several for the same credential type. New requests MUST use the active version; those already sent with the previous one are processed with the version they used.
@@ -347,6 +349,24 @@ It can be consumed by **person holders** (from their wallet) and **entity holder
 How the entity console and the managers' wallets work is in the [client](../client/index.md). The messages are defined here.
 
 **Manager credential.** The entity issues it with the normal issuance flow, over its relationship with the person: it is a credential of type `urn:almena:vct:manager:1` that carries the entity, the manager's public keys for that entity and, optionally, a name or role. It is issued in a single copy, bound to a holder key in the secure chip of the manager's device. Removing a manager revokes it (`credential.revoked`).
+
+| Claim | Content |
+|---|---|
+| `iss` | The entity's did:keri; signed with one of its issuing keys (`kid` `<did:keri>#issuing-<n>`). |
+| `manager_key` | The manager's key as it appears in the KEL, in CESR. |
+| `next_digest` | The commitment to the manager's next key (KERI pre-rotation), so that the entity still recognizes the manager after an ordinary rotation without reissuing the credential. |
+| `name`, `role` | Optional, free text chosen by the entity. |
+| `holder_key_storage` | Always `hardware` ([client](../client/index.md)). |
+| `iat`, `vct`, `cnf`, `status` | As in any credential; it has no `exp`. |
+
+Every claim is always disclosed (no selective disclosure), because a manager acts publicly on behalf of the entity.
+
+Before issuing it, the entity node MUST check the `proof` of the `request`: a valid signature with `key`, `entity` equal to its own AID, `did` equal to the sender of the message and an `iat` no older than 24 hours. Without an invitation, `key` MUST be a current key of the entity's KEL. This binds the relationship to the manager key, so that knowing the entity's identifier is not enough to obtain the credential.
+
+**Reissuing the manager credential.** A relationship holds a single manager credential in force: when the entity issues a new one over it, it revokes the previous ones (`credential.revoked`, whose receipts go in the same `issue`). There are two cases:
+
+1. **After a rotation.** Once a rotation is signed, the entity issues a new manager credential to each manager who revealed their key in it, with that key as `manager_key`, their new commitment as `next_digest` and the same holder key, in an `issue` that opens a new thread. That way `next_digest` is always one rotation ahead.
+2. **At the manager's request.** A manager MAY ask for a new one at any time, for example from a new device, with a `request` that carries `manager` (`key` and `proof`), as for the first one.
 
 **Signing in to the console.** It is a verification in which the console acts as verifier on behalf of the entity. The console has no relationship with the person, so the request travels in the QR code, as in the counter, in the opposite direction.
 
@@ -378,10 +398,10 @@ sequenceDiagram
 
 **Approvals.** The console only prepares operations. The entity node asks for the managers' signatures over their relationship with the entity, and executes the operation when it reaches the threshold of the approval flow (or of the KEL, for a KEL event).
 
-1. The entity node sends an `approval-request` to the wallet of each manager who must approve.
+1. The entity node sends an `approval-request` to the wallet of each manager who can approve under the rule and has an active manager credential, including the manager who prepared the operation, because the console signs nothing.
 2. The wallet shows the manager the entity, the operation and its consequences, and asks for local user verification.
 3. The manager answers with an `approval` signed with their manager key, or rejects it.
-4. With enough approvals, the entity node executes the operation (for a KEL event, it publishes it) and records it in the internal audit log.
+4. With enough approvals, the entity node executes the operation (for a KEL event, it publishes it) and records it in the internal audit log. The operation is rejected as soon as the managers who have not answered can no longer reach the threshold, and expires at `expires`.
 
 ```mermaid title="Approval of an operation from the managers' wallets"
 sequenceDiagram
@@ -447,7 +467,7 @@ Every message carries the standard DIDComm v2 header: `id` (unique), `type` (Alm
 | `holder_keys` | if the form states what a person may receive, and with `manager` | The 10 public holder keys, one per copy of the batch (a single one for a manager credential, which has a single copy). |
 | `holder_key_storage` | with `holder_keys` | Where the wallet keeps those keys: `hardware` (secure chip) or `software`. It is a declaration, which the issuer writes in each copy ([client](../client/index.md)). |
 | `presentations` | if the form or the chosen path asks for credentials | The presentations (only the necessary data), each with its Key Binding JWT including the entity's nonce. |
-| `manager` | in the request for a manager credential, which has no form | In an invitation, the one-time `code` of the invitation, the manager's public `key` for that entity and the digest of their `next` key (KERI pre-rotation). Empty for the founding manager and after a recovery, because the key is already in the KEL event they signed ([client](../client/index.md)). |
+| `manager` | in the request for a manager credential, which has no form | The manager's public `key` for that entity, in CESR, and a `proof` that the requester controls it: a compact JWS signed with that key (`alg` `ES256`, `typ` `urn:almena:manager-proof:1`, `kid` the key in CESR) whose payload carries `entity` (the entity's did:keri), `did` (the requester's did:peer:4 in its short form) and `iat`. In an invitation it also carries the one-time `code` of the invitation and the digest of the `next` key (KERI pre-rotation). The founding manager and a manager after a recovery send only `key` and `proof`, because the key is already in the KEL event they signed ([client](../client/index.md)). |
 
 ### Fields of `presentation-request`
 
@@ -474,7 +494,7 @@ If the entity does not accept, in an issuance or in a verification, it responds 
 2. **`cancel`:** only the thread of the `request` being withdrawn. If the entity has already responded, it answers with a problem report.
 3. **`close`:** an optional reason; `erase` (true), if the person asks for the erasure of their data; and `revoke` (true), if their keys may be in someone else's hands. The entity is responsible for the `relationship.ended` record. If the person closes, the entity confirms with an `ack` that carries the receipt. If the entity closes, the receipt goes in the `close` itself. With `erase`, the entity MUST delete the salts of the records of that relationship, except those the law obliges it to keep ([network, 7.4](../framework/network.md)). With `revoke`, the entity MUST revoke the credentials and token permissions it issued in that relationship, with their `credential.revoked` or `token.revoked` records, whose receipts go in the same `ack` ([incidents, 4](../framework/incidents.md)).
 4. **`mailbox-change`:** the new mailbox, written like `mailbox`, and the moment from which it applies. The old mailbox is kept until it is empty, for 30 days at most.
-5. **`refill`:** which credential is being refilled (a reference to the original issuance) and 10 new public holder keys, with their `holder_key_storage`. The issuer responds with an `issue`: a new batch of the same credential, with the same status and expiry. It generates no new record, because it is the same credential.
+5. **`refill`:** `issuance`, the reference to the original issuance of the credential being refilled, and `holder_keys`, 10 new public holder keys, with their `holder_key_storage`. The issuer responds with an `issue` that carries `credentials` and the same `issuance`: a new batch of the same credential, with the same status and expiry. It generates no new record, because it is the same credential, so the `issue` carries no `receipts`. If the issuance does not exist or was made in another relationship, the issuer answers `not_found`; if it is revoked, `credential_revoked`. A manager credential, which has a single copy, is not refilled: the manager asks for a new one (section "Entity management").
 
 ### Fields of the token messages
 
@@ -503,18 +523,21 @@ The reference to the incident notice published on the network and the list of is
 | `entity` | MUST | The entity's did:keri. |
 | `operation` | MUST | The operation code ([interface, 10.3](../interface/index.md)). |
 | `content` | MUST | The `content` of the operation, as the console prepared it. |
-| `event` | for a KEL event | The KEL event to sign, serialized in CESR. |
+| `event` | for a KEL event | The KEL event to sign, serialized in CESR. In `entity.create` it carries two events, the inception and the one that seals the first configuration, one after the other. |
 | `expires` | MUST | Until when it can be approved (UTC). |
 | `digest` | MUST | SHA-256 in base64url, without padding, of the JCS of the object with `approval_id`, `entity`, `operation`, `content`, `event` (if there is one) and `expires`. |
 | `summary` | MUST | A description in plain language of what it changes. |
-| `rule` | MUST | The rule that applies (the KEL threshold, or the rule of the approval flow) and who else has to approve ([client, Approvals](../client/index.md)). |
+| `rule` | MUST | The rule that applies ([client, Approvals](../client/index.md)): with the KEL threshold, `{"kel_threshold", "approvers"}` (the threshold `kt` as in the KEL and its current keys, in CESR); with a rule of the approval flow, `{"approvers", "min"}`, copied from the rule. |
 
 2. **`approval`** (manager → entity): goes in the thread of the `approval-request` and carries:
    1. **`jws`** (MUST): a compact JWS signed with the manager key (`alg` `ES256`, `typ` `urn:almena:approval:1`, `kid` the manager's public key as it appears in the KEL, in CESR). Its payload carries `approval_id`, `entity`, `operation`, `digest`, `decision` (`approve` or `reject`) and `iat`. A rejection is signed too.
-   2. **`event_signature`** (if the decision is `approve` and there is an `event`): the manager's indexed signature over the KEL event, in CESR, which is the one KERI requires for that event.
+   2. **`event_signature`** (if the decision is `approve` and there is an `event`): the manager's indexed signature over the KEL event, in CESR, which is the one KERI requires for that event. When `event` carries several events, it is a list with one signature per event, in the same order.
+   3. **`rotation`** (in the first round of a rotation, if the decision is `approve`): `{key, next}`, the manager's next key, which is revealed and becomes their current key, and the digest of their new next key.
+
+**Rotations in two rounds.** A KERI rotation cannot be built until the new key of each manager is known. In the first round the `approval-request` carries no `event` and each manager who approves adds `rotation`. When the revealed keys meet the previous `nt`, the node builds the rotation event and sends a second `approval-request` with `event`, which those managers sign with the revealed key. A manager who does not take part keeps their current key and their unrevealed next digest, and the backup key stays in reserve. `manager.remove` and the rotation that adds an invited manager follow these two rounds; the invited manager receives their manager credential when the event is published.
 
 **Checks.** The wallet MUST recompute `digest` and reject the request if it does not match or if `expires` has passed. What it shows the manager MUST come from `operation`, `content` and `event`, not only from `summary`, which the node writes. If there is an `event`, the wallet MUST check that it is the one `content` describes and that it extends the entity's current KEL. The entity node MUST check each `jws` against the manager's key in the current KEL and MUST keep it in the internal audit log, together with the `approval-request` it answers ([network, 7.2](../framework/network.md)).
-3. **`session-end`** (manager → entity): the console session to end (the session key it used).
+3. **`session-end`** (manager → entity): `session`, the `did:key` of the session key of the console session to end. The entity node MUST end it only if it was opened with a manager credential issued over the relationship the message comes from.
 
 Console sign-in uses the out-of-band `presentation-request` and `request` messages of the exchange, with the additional fields of the console's session key and temporary mailbox.
 

@@ -26,11 +26,11 @@ La cabecera `type` de cada mensaje DIDComm ([protocolos](../protocols/index.md))
 | `management` | `1.0` | `approval-request`, `approval`, `session-end` |
 | `migration` | `1.0` | `migrate-hello`, `migrate-key`, `migrate-data`, `migrate-done` |
 | `push` | `1.0` | `push-set` |
-| `node` | `1.0` | `heartbeat`, `entry`, `get`, `data`, `publish`, `publish-ack`, `publish-reject`, `challenge`, `challenge-response`, `evidence` |
+| `node` | `1.0` | `heartbeat`, `entry`, `get`, `data`, `publish`, `publish-ack`, `publish-reject`, `challenge`, `challenge-response`, `evidence`, `relay-register`, `relay-registered`, `inventory`, `inventory-list`, `error` |
 
 Ejemplo: `urn:almena:msg:exchange:1.0:request`.
 
-**Entre nodos.** Los mensajes `node` viajan por libp2p, cada uno con el identificador de protocolo `/almena/node/1.0/<mensaje>`, la DHT usa `/almena/kad/1.0.0` y el directorio de nodos se difunde por el tema de gossipsub `/almena/nodes/1.0.0` ([nodo, 2.4 y 6](../node/index.md)). Así la red nunca se mezcla con la red IPFS pública.
+**Entre nodos.** Los mensajes `node` viajan por libp2p, cada uno con el identificador de protocolo `/almena/node/1.0/<mensaje>`, el tráfico HTTP que reenvía un Relay Node usa `/almena/relay-http/1.0.0` ([la red, 6.3](network.md)), la DHT usa `/almena/kad/1.0.0` y el directorio de nodos se difunde por el tema de gossipsub `/almena/nodes/1.0.0` ([nodo, 2.4 y 6](../node/index.md)). Así la red nunca se mezcla con la red IPFS pública.
 
 Los mensajes estándar de DIDComm v2 conservan sus propios identificadores: problem report (`https://didcomm.org/report-problem/2.0/problem-report`), Discover Features 2.0, Coordinate Mediation 3.0 y Message Pickup 3.0.
 

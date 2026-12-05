@@ -88,6 +88,20 @@ A conformant node:
 
 1. It MUST apply the **quotas per entity and day** (publications and space) and reject whatever exceeds them with the `quota_exceeded` error ([network, 10](../framework/network.md)). The values will be set with performance tests.
 
+### 2.9. Health indicators
+
+1. The node SHOULD offer its operator **health indicators**, locally (on the node's own machine, for example through its command line or terminal interface). They MUST NOT go to the network: they are not part of heartbeats, entries or any other node message, and they are not served by the read routes.
+2. It SHOULD give, as far as it applies:
+   - **Node:** version, uptime, active functions, entry published and when it expires, entry period (custodians' acknowledgements of seniority, 6.2) and evidence against the node or its exclusion (2.7).
+   - **Clock:** offset against NTS and NTS sources that agree, offset against the median of the neighbours and how many were measured (2.2).
+   - **Connectivity:** open connections, round-trip time to the neighbours and, behind relays, the relays registered (3.4).
+   - **Heartbeats:** when the last one was emitted and how many custodians acknowledged it (2.3).
+   - **Custody:** data and bytes kept against the disk declared, free disk, publications accepted and rejected (including by quota, 2.8), data served, storage challenges answered and not answered (6.5).
+   - **Gateway:** requests per minute, share of client and server errors, and response time (2.5).
+   - **The network as the node sees it:** nodes with a current entry, eligible, in their entry period, with evidence and excluded; nodes per complementary function; distinct networks among them ([network, 6.2.1](../framework/network.md)) and the share of the largest; neighbours that respond; spread of the neighbours' clocks.
+   - **Per active function:** for a Mediator Node, mailboxes against its limit, messages waiting and their bytes, mailboxes near their limits, messages received and delivered, proof-of-work challenges and push notices sent and failed (3.1); for a Relay Node, nodes registered against its capacity, requests forwarded and registrations refused as full (3.4); for a Push Node, registrations and notifications sent, failed and removed (3.3); for an Archive Node, the last inventory round and the data fetched and searches served (3.2); for an entity node, the entity and configuration version, its bound nodes that are live, how far behind the coordination with each of them is, messages not handled and still in the mailbox, operations waiting for approval, records not yet acknowledged by the network, the last anchor of the audit log, when the revocation lists expire, console sessions and mediators reachable (4, [network, 6.4.1 and 7](../framework/network.md)).
+3. It SHOULD summarize them in one **state**: correct, warning or failure, with the reasons. A rule fails when the node no longer meets what this specification asks (for example, the clock drifted, 2.2; the entry is not published; a heartbeat without acknowledgements; less disk than declared, 2.6; it is excluded); it warns when it is getting close (for example, half the clock margin, fewer than five neighbours or fewer than k/2 acknowledgements). The exact thresholds and how the indicators are shown are up to the implementation.
+
 ## 3. Complementary functions
 
 ### 3.1. Mediator Node

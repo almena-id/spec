@@ -88,6 +88,20 @@ Un nodo conforme:
 
 1. MUST aplicar las **cuotas por entidad y día** (publicaciones y espacio) y rechazar lo que las supere con el error `quota_exceeded` ([la red, 10](../framework/network.md)). Los valores se fijarán con pruebas de rendimiento.
 
+### 2.9. Indicadores de salud
+
+1. El nodo SHOULD ofrecer a su operador **indicadores de salud**, de forma local (en la máquina del propio nodo, por ejemplo con su línea de comandos o su interfaz de terminal). MUST NOT salir a la red: no forman parte de los latidos, de las fichas ni de ningún otro mensaje entre nodos, y las rutas de lectura no los sirven.
+2. SHOULD dar, en lo que le corresponda:
+   - **Nodo:** versión, tiempo activo, funciones activas, ficha publicada y cuándo caduca, periodo de entrada (acuses de antigüedad de los custodios, 6.2) y evidencias contra el nodo o su exclusión (2.7).
+   - **Reloj:** desfase respecto a NTS y fuentes NTS que coinciden, desfase respecto a la mediana de los vecinos y cuántos se midieron (2.2).
+   - **Conectividad:** conexiones abiertas, tiempo de ida y vuelta a los vecinos y, detrás de relays, los relays en los que está registrado (3.4).
+   - **Latidos:** cuándo emitió el último y cuántos custodios lo acusaron (2.3).
+   - **Custodia:** datos y bytes custodiados frente al disco declarado, disco libre, publicaciones aceptadas y rechazadas (también por cuota, 2.8), datos servidos, y retos de almacenamiento respondidos y sin responder (6.5).
+   - **Pasarela:** peticiones por minuto, proporción de errores del cliente y del servidor, y tiempo de respuesta (2.5).
+   - **La red vista por el nodo:** nodos con ficha vigente, elegibles, en periodo de entrada, con evidencias y excluidos; nodos por función complementaria; redes distintas entre ellos ([la red, 6.2.1](../framework/network.md)) y la proporción de la mayor; vecinos que responden; dispersión de los relojes de los vecinos.
+   - **Por cada función activa:** para un Mediator Node, buzones frente a su límite, mensajes en espera y sus bytes, buzones cerca de sus límites, mensajes recibidos y entregados, retos de prueba de trabajo y avisos push enviados y fallidos (3.1); para un Relay Node, nodos registrados frente a su capacidad, peticiones reenviadas y registros rechazados por estar lleno (3.4); para un Push Node, registros y notificaciones enviadas, fallidas y eliminadas (3.3); para un Archive Node, la última vuelta de inventario, los datos descargados y las búsquedas servidas (3.2); para un nodo de entidad, la entidad y la versión de su configuración, sus nodos vinculados que están vivos, cuánto va atrasada la coordinación con cada uno, mensajes sin atender y aún en el buzón, operaciones esperando aprobación, registros que la red aún no ha acusado, el último anclaje de la auditoría, cuándo caducan las listas de revocación, sesiones de consola y mediadores alcanzables (4, [la red, 6.4.1 y 7](../framework/network.md)).
+3. SHOULD resumirlos en un **estado**: correcto, atención o fallo, con sus motivos. Una regla falla cuando el nodo deja de cumplir lo que pide esta especificación (por ejemplo, el reloj se desvió, 2.2; la ficha no está publicada; un latido sin acuses; menos disco del declarado, 2.6; está excluido), y avisa cuando se acerca (por ejemplo, la mitad del margen del reloj, menos de cinco vecinos o menos de k/2 acuses). Los umbrales exactos y la forma de mostrar los indicadores quedan a cargo de la implementación.
+
 ## 3. Funcionalidades complementarias
 
 ### 3.1. Mediator Node

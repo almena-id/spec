@@ -13,9 +13,7 @@ The **Almena ID platform** is our own implementation of the [Almena ID specifica
 | Component | Identifier | Role in the specification | Platforms | Status |
 |---|---|---|---|---|
 | [Node](node/) | `id.almena.node` | Node | macOS 27, Apple Silicon | Early development |
-| [Wallet](wallet/) | `id.almena.wallet` | Client, wallet role | iOS 27, macOS 27 (Apple Silicon) | Early development |
-
-The **entity console**, the other client the specification defines, does not have an implementation yet.
+| [Wallet](wallet/) | `id.almena.wallet` | Client: wallet role (iPhone, iPad) and entity console role (Mac) | iOS and iPadOS 27; macOS 27, Apple Silicon | Early development |
 
 ## Target version
 

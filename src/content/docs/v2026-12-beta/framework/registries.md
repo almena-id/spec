@@ -63,7 +63,7 @@ Codes of the [field catalogue](../protocols/index.md). The value of each field i
 | `date` | Date in ISO 8601 format (`YYYY-MM-DD`). |
 | `boolean` | `true` or `false`. |
 | `choice` | One of the options listed in the form. |
-| `attachment` | A DIDComm attachment, with the formats and maximum size stated in the form. |
+| `attachment` | A DIDComm attachment, with the formats and maximum size stated in the form. Formats: `application/pdf`, `image/jpeg` and `image/png`, recognised by the file's own bytes, not by its name or the type it declares. `max_size` is in bytes, and the `max_size` of all the attachment fields of a form add up to at most 700 KiB (716,800 bytes), so that any valid request fits in one message. |
 
 **Predefined fields:**
 

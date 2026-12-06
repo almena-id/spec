@@ -139,7 +139,7 @@ List of the tests of the conformance suite ([conformance, layer 2](conformance.m
 | P-05 | Nonce | A presentation with an expired or reused nonce, or for another audience, is rejected with `nonce_invalid`. | protocols, exchange |
 | P-06 | Form version | A request that uses a form version that is not active is rejected. | protocols, forms |
 | P-07 | Network fields | Every credential issued carries `iss`, `iat`, `vct`, `cnf` and `status`. | protocols, forms |
-| P-08 | Token | The merchant rejects a token whose `cnf` is not its own did:keri. The bank rejects a `token-redeem` with an `id` it already received. | protocols, token |
+| P-08 | Token | The merchant rejects a token whose `cnf` is not its own did:keri. The bank does not process again a `token-redeem` with an `id` it already received: it neither charges nor answers. | protocols, token |
 | P-09 | Commitment | The commitment of the test vector is reproduced. | [network, 7.1.2](network.md) |
 | P-10 | Counter | The entity's first message to a contact code is a `presentation-request` without personal data, and the wallet answers with a `request` in the same thread. | protocols, exchange |
 | P-11 | Network data and hybrid encryption | Published data are JWS whose hash is the SHA-256 written with the CESR code `I`, and a message encrypted with `ALM-MLKEM768-P256` by another implementation is decrypted. | [network, 1.1](network.md) and [cryptography, 3](../cryptography/index.md) |

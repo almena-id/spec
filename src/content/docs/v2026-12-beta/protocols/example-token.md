@@ -256,7 +256,7 @@ On the day of the charge, through the relationship between the merchant and the 
 }
 ```
 
-The amount is a decimal written as **text**, so that no precision is lost, and the currency is ISO 4217. The bank rejects a message whose `id` it has already received.
+The amount is a decimal written as **text**, so that no precision is lost, and the currency is ISO 4217. The bank ignores a message whose `id` it has already received, so a charge sent twice is collected once.
 
 ## 9. The bank confirms
 

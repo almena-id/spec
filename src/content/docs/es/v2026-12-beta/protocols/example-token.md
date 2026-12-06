@@ -256,7 +256,7 @@ El día del cobro, por la relación entre el comercio y el banco:
 }
 ```
 
-El importe es un decimal escrito como **texto**, para no perder precisión, y la moneda es ISO 4217. El banco rechaza un mensaje cuyo `id` ya haya recibido.
+El importe es un decimal escrito como **texto**, para no perder precisión, y la moneda es ISO 4217. El banco ignora un mensaje cuyo `id` ya haya recibido, así que un cobro enviado dos veces se cobra una sola vez.
 
 ## 9. El banco confirma
 

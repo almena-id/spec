@@ -139,7 +139,7 @@ Lista de las pruebas de la suite de conformidad ([conformidad, capa 2](conforman
 | P-05 | Nonce | Una presentación con nonce caducado, reutilizado o para otra audiencia se rechaza con `nonce_invalid`. | protocolos, intercambio |
 | P-06 | Versión del formulario | Se rechaza una petición que usa una versión del formulario que no está activa. | protocolos, formularios |
 | P-07 | Campos de la red | Toda credencial emitida lleva `iss`, `iat`, `vct`, `cnf` y `status`. | protocolos, formularios |
-| P-08 | Token | El comercio rechaza un token cuyo `cnf` no es su propio did:keri. El banco rechaza un `token-redeem` con un `id` que ya recibió. | protocolos, token |
+| P-08 | Token | El comercio rechaza un token cuyo `cnf` no es su propio did:keri. El banco no vuelve a procesar un `token-redeem` con un `id` que ya recibió: ni cobra ni responde. | protocolos, token |
 | P-09 | Compromiso | Se reproduce el compromiso del vector de prueba. | [la red, 7.1.2](network.md) |
 | P-10 | Mostrador | El primer mensaje de la entidad a un código de contacto es un `presentation-request` sin datos personales, y la wallet responde con un `request` en el mismo hilo. | protocolos, intercambio |
 | P-11 | Datos de la red y cifrado híbrido | Los datos publicados son JWS cuyo hash es el SHA-256 escrito con el código CESR `I`, y un mensaje cifrado con `ALM-MLKEM768-P256` por otra implementación se descifra. | [la red, 1.1](network.md) y [criptografía, 3](../cryptography/index.md) |

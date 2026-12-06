@@ -63,7 +63,7 @@ Códigos del [catálogo de campos](../protocols/index.md). El valor de cada camp
 | `date` | Fecha en formato ISO 8601 (`AAAA-MM-DD`). |
 | `boolean` | `true` o `false`. |
 | `choice` | Una de las opciones que enumera el formulario. |
-| `attachment` | Un adjunto DIDComm, con los formatos y el tamaño máximo que indica el formulario. |
+| `attachment` | Un adjunto DIDComm, con los formatos y el tamaño máximo que indica el formulario. Formatos: `application/pdf`, `image/jpeg` e `image/png`, reconocidos por los propios bytes del archivo, no por su nombre ni por el tipo que declara. `max_size` va en bytes, y los `max_size` de todos los campos de adjunto de un formulario suman como mucho 700 KiB (716.800 bytes), para que cualquier petición válida quepa en un mensaje. |
 
 **Campos predefinidos:**
 

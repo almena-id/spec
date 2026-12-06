@@ -515,7 +515,7 @@ What was revoked (`issuance`, the reference to the issuance, or `permission`, th
 
 ### Fields of `incident-notice`
 
-The reference to the incident notice published on the network and the list of issuances the entity reissues for that holder. The wallet responds with a `refill` for each one; an entity holder with a token, with `token-renew` ([incidents, 2](../framework/incidents.md)).
+`notice`, the network hash of the incident notice ([incidents, 6](../framework/incidents.md)), and what the entity reissues for that holder: to a person, `issuances`, the references of the issuances; to an entity that holds its tokens, `tokens`, the `ref` of each token. The entity lists what is in force and was signed with one of the keys the notice names as compromised. Before acting on it, the wallet MUST check that the notice is published, signed by the entity and listed in the `incidents` of its directory entry ([interface, 6](../interface/index.md)); it then sends a `refill` for each listed issuance it holds, whatever copies it has left, without the person doing anything, and the new copies replace the old ones. An entity holder renews each listed token with `token-renew` ([incidents, 2](../framework/incidents.md)).
 
 ### Fields of the management messages
 

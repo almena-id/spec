@@ -29,7 +29,7 @@ It applies when an entity node, or the protected key storage where it keeps the 
 
 1. **Contain.** The managers bind a new entity node, or use another node already bound, and sign from their wallets, with the M-of-N threshold, a **new version of the configuration** that removes the compromised node and its keys and adds the new node's keys ([network, 6.4.2](network.md); [client, recovering an entity](../client/index.md)). From then on, those keys cannot sign anything new.
 2. **Decide what to revoke.** The managers decide whether to revoke specific credentials (for example, those issued while the compromise lasted) with the usual revocation, and whether to deactivate an affected manager. It is the entity's decision and responsibility.
-3. **Reissue, if the entity so decides.** If it wants holders to have copies signed with the new keys, it sends each one an **`incident-notice`** message. On receiving it, the wallet asks for new copies with a `refill` for each credential listed, without the person having to do anything; the new copies keep the same status and the same record ([protocols](../protocols/index.md)). An entity holder (for example, a merchant with a token) does the same with `token-renew`.
+3. **Reissue, if the entity so decides.** If it wants holders to have copies signed with the new keys, it sends each one an **`incident-notice`** message. On receiving it, the wallet asks for new copies with a `refill` for each credential listed, without the person having to do anything; the new copies keep the same status and the same record ([protocols](../protocols/index.md)). An entity holder (for example, a merchant with a token) does the same with `token-renew`. The entity asks for this when it publishes the notice (`reissue`, [interface, 10.3](../interface/index.md)): once the network has the notice, its node sends the message to each holder of what is in force and was signed with the compromised keys.
 4. **Records.** If the entity finds records it did not write, it **voids** them with `record.voided` ([network, 7.3](network.md)).
 5. **Inform.** The entity MAY publish an **incident notice** (section 6), which the wallet shows to the persons who have a relationship with it. If the entity store was exposed, notifying those affected and the authorities is the entity's responsibility, under the law that applies to it.
 
@@ -76,7 +76,7 @@ Optional network data of type `urn:almena:data:incident:1` ([registries, 6](regi
 
 Its format is in [network, 6.4.3](network.md). It is published on the network as data located by its hash, which stays there, and the entity MUST add that hash to the `incidents` list of its directory entry ([network, 1.1.1](network.md)), from which it MUST NOT remove it. A verifier MAY read that list when it verifies something signed with a key that a notice lists as compromised, and take into account the estimated start of the compromise.
 
-The **`incident-notice`** message (entity → holder) carries the reference to the incident notice and the list of issuances the entity wants to reissue for that holder.
+The **`incident-notice`** message (entity → holder) carries the hash of the incident notice and what the entity wants to reissue for that holder: issuances for a person, tokens for an entity holder ([protocols](../protocols/index.md)). The wallet also reads the `incidents` list of the entities the person has a relationship with and shows each notice published since the relationship began, whether or not a message came with it.
 
 ## 7. Open questions
 

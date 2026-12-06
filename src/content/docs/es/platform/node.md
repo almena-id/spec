@@ -329,6 +329,12 @@ Especificación: [protocolos, token de autorización](/es/v2026-12-beta/protocol
 
 **Como comercio.** Un token recibido en el `request` de un formulario (su `cnf.kid` es la entidad) se comprueba como cualquier presentación sin el Key Binding JWT y se guarda en `tokens` (estado `held`), junto con el banco. Cada ronda de servicio renueva, a través de los mediadores del banco, cada token al que le queden menos de 7 días, como mucho una vez por hora, y marca `expired` el que lleve 30 días caducado. `token.redeem` envía el cobro y lo guarda en los `redeems` del token (`sent`, y luego `done` o `rejected` con los recibos del banco); una respuesta `credential_revoked` a una renovación marca el token `revoked`. Los mensajes a otra entidad se cifran para cada clave `#enc-<nodo>` de su configuración y se entregan a sus mediadores, como a una persona.
 
+#### Incidentes
+
+Especificación: [incidentes, 2 y 6](/es/v2026-12-beta/framework/incidents/), [protocolos](/es/v2026-12-beta/protocols/), [interfaz, 6 y 10.3](/es/v2026-12-beta/interface/).
+
+Cada emisión de `credentials` y cada token de `token-permissions` guarda `kid`, la clave de emisión que firmó sus copias; una recarga lo actualiza. `incident.publish` deja `reissue` fuera del aviso y, cuando es `true`, guarda una tarea en `incident-reissue` con el hash del aviso. En cada ronda, cuando la red ha confirmado el aviso, el nodo al que corresponde ese hash envía, una sola vez, un `incident-notice` `{notice, issuances}` a cada relación abierta con credenciales no revocadas, no caducadas y que no son de gestor, cuyo `kid` nombra alguna de las `keys` del aviso (se comparan por `<uso>-<n>`; una emisión sin `kid` cuenta como firmada con una clave comprometida), y `{notice, tokens}` a cada comercio cuyo token más reciente de un permiso en vigor se firmó así, con el `ref` de cada token. La tarea guarda a cuántas relaciones y comercios llegó. Como comercio, el `incident-notice` de un banco marca los tokens de la lista que tiene de ese banco, y la ronda siguiente los renueva con `token-renew` les quede lo que les quede. La pasarela sirve los avisos en `GET /1.0/incidents/{hash}`.
+
 #### Aprobaciones
 
 Especificación: [protocolos, gestión de la entidad](/es/v2026-12-beta/protocols/), [interfaz, 10.3](/es/v2026-12-beta/interface/).

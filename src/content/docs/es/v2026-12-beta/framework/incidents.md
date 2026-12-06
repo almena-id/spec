@@ -29,7 +29,7 @@ Se aplica cuando un nodo de entidad, o el almacenamiento protegido donde guarda 
 
 1. **Contener.** Los gestores vinculan un nodo de entidad nuevo, o usan otro ya vinculado, y firman desde sus wallets, con el umbral M de N, una **versión nueva de la configuración** que quita el nodo comprometido y sus claves y añade las claves del nodo nuevo ([la red, 6.4.2](network.md); [cliente, recuperación de una entidad](../client/index.md)). Desde entonces, esas claves no pueden firmar nada nuevo.
 2. **Decidir qué revocar.** Los gestores deciden si revocan credenciales concretas (por ejemplo, las emitidas mientras duró el compromiso) con la revocación habitual, y si desactivan a un gestor afectado. Es decisión y responsabilidad de la entidad.
-3. **Reemitir, si la entidad lo decide.** Si quiere que los titulares tengan copias firmadas con las claves nuevas, envía a cada uno un mensaje **`incident-notice`**. Al recibirlo, la wallet pide copias nuevas con un `refill` por cada credencial indicada, sin que la persona tenga que hacer nada; las copias nuevas mantienen el mismo estado y el mismo registro ([protocolos](../protocols/index.md)). Un titular entidad (por ejemplo, un comercio con un token) hace lo mismo con `token-renew`.
+3. **Reemitir, si la entidad lo decide.** Si quiere que los titulares tengan copias firmadas con las claves nuevas, envía a cada uno un mensaje **`incident-notice`**. Al recibirlo, la wallet pide copias nuevas con un `refill` por cada credencial indicada, sin que la persona tenga que hacer nada; las copias nuevas mantienen el mismo estado y el mismo registro ([protocolos](../protocols/index.md)). Un titular entidad (por ejemplo, un comercio con un token) hace lo mismo con `token-renew`. La entidad lo pide al publicar el aviso (`reissue`, [interfaz, 10.3](../interface/index.md)): cuando la red tiene el aviso, su nodo envía el mensaje a cada titular de lo que está en vigor y se firmó con las claves comprometidas.
 4. **Registros.** Si la entidad encuentra registros que no escribió ella, los **anula** con `record.voided` ([la red, 7.3](network.md)).
 5. **Avisar.** La entidad MAY publicar un **aviso de incidente** (sección 6), que la wallet muestra a las personas que tienen relación con ella. Si el almacén de la entidad quedó expuesto, avisar a los afectados y a las autoridades es responsabilidad de la entidad, según la ley que le aplique.
 
@@ -76,7 +76,7 @@ Dato opcional de la red de tipo `urn:almena:data:incident:1` ([registros, 6](reg
 
 Su formato está en [la red, 6.4.3](network.md). Se publica en la red como dato localizado por su hash, que queda ahí, y la entidad MUST añadir ese hash a la lista `incidents` de su entrada del directorio ([la red, 1.1.1](network.md)), de la que MUST NOT quitarlo. Un verificador MAY leer esa lista cuando verifica algo firmado con una clave que un aviso da como comprometida, y tener en cuenta el inicio estimado del compromiso.
 
-El mensaje **`incident-notice`** (entidad → titular) lleva la referencia al aviso de incidente y la lista de emisiones que la entidad quiere reemitir para ese titular.
+El mensaje **`incident-notice`** (entidad → titular) lleva el hash del aviso de incidente y lo que la entidad quiere reemitir para ese titular: emisiones para una persona, tokens para un titular entidad ([protocolos](../protocols/index.md)). La wallet además lee la lista `incidents` de las entidades con las que la persona tiene relación y le muestra cada aviso publicado desde que empezó la relación, haya llegado o no un mensaje.
 
 ## 7. Preguntas abiertas
 

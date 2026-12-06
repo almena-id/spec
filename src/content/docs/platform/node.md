@@ -329,6 +329,12 @@ Specification: [protocols, authorization token](/v2026-12-beta/protocols/), [int
 
 **As the merchant.** A token received in a form `request` (its `cnf.kid` is the entity) is checked like any presentation without the Key Binding JWT and kept in `tokens` (state `held`), together with the bank. Each service round renews, through the bank's mediators, every token with less than 7 days left, at most once an hour, and marks `expired` one 30 days past its expiry. `token.redeem` sends the charge and keeps it in the token's `redeems` (`sent`, then `done` or `rejected` with the bank's receipts); a `credential_revoked` answer to a renewal marks the token `revoked`. Messages to another entity are encrypted for every `#enc-<node>` key of its configuration and given to its mediators, as for a person.
 
+#### Incidents
+
+Specification: [incidents, 2 and 6](/v2026-12-beta/framework/incidents/), [protocols](/v2026-12-beta/protocols/), [interface, 6 and 10.3](/v2026-12-beta/interface/).
+
+Each issuance in `credentials` and each token in `token-permissions` keeps `kid`, the issuing key that signed its copies; a refill updates it. `incident.publish` leaves `reissue` out of the notice and, when it is `true`, keeps a job in `incident-reissue` under the notice's hash. In each round, once the network has acknowledged the notice, the node assigned that hash sends, once, an `incident-notice` `{notice, issuances}` to each open relationship with credentials that are not revoked, not expired and not manager credentials, whose `kid` names one of the notice's `keys` (compared by `<use>-<n>`; an issuance without `kid` counts as signed with a compromised key), and `{notice, tokens}` to each merchant whose newest token of a permission in force was signed that way, with the `ref` of each token. The job keeps how many relationships and merchants got one. As the merchant, a bank's `incident-notice` marks the listed tokens it holds from that bank, and the next round renews them with `token-renew` whatever is left of them. The gateway serves the notices at `GET /1.0/incidents/{hash}`.
+
 #### Approvals
 
 Specification: [protocols, entity management](/v2026-12-beta/protocols/), [interface, 10.3](/v2026-12-beta/interface/).

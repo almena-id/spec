@@ -515,7 +515,7 @@ Qué se ha revocado (`issuance`, la referencia a la emisión, o `permission`, la
 
 ### Campos de `incident-notice`
 
-La referencia al aviso de incidente publicado en la red y la lista de emisiones que la entidad reemite para ese titular. La wallet responde con un `refill` por cada una; un titular entidad con un token, con `token-renew` ([incidentes, 2](../framework/incidents.md)).
+`notice`, el hash en la red del aviso de incidente ([incidentes, 6](../framework/incidents.md)), y lo que la entidad reemite para ese titular: a una persona, `issuances`, las referencias de las emisiones; a una entidad que tiene sus tokens, `tokens`, el `ref` de cada token. La entidad incluye lo que está en vigor y se firmó con alguna de las claves que el aviso da por comprometidas. Antes de actuar, la wallet MUST comprobar que el aviso está publicado, firmado por la entidad y en la lista `incidents` de su entrada de directorio ([interfaz, 6](../interface/index.md)); después envía un `refill` por cada emisión de la lista que tenga, le queden las copias que le queden, sin que la persona haga nada, y las copias nuevas sustituyen a las anteriores. Un titular entidad renueva cada token de la lista con `token-renew` ([incidentes, 2](../framework/incidents.md)).
 
 ### Campos de los mensajes de gestión
 

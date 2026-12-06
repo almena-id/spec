@@ -50,6 +50,7 @@ Las plataformas iniciales son solo de Apple, en sus últimas versiones.
 
 - **Solo las últimas versiones.** La base es la versión mayor actual de cada sistema. Cuando Apple publica una nueva versión mayor, subimos la base tras comprobar que no se rompe nada de lo que usamos.
 - **Sin Macs Intel.** Las compilaciones de macOS son solo para `aarch64-apple-darwin`; sin binarios universales.
+- **Versiones y publicaciones.** Las versiones son `año.mes.secuencial` (`2026.12.1`; la secuencia empieza en 1 cada mes). La consola y la wallet se publican por separado, cada una con su propia secuencia, con workflows que se lanzan a mano. La consola lleva la etiqueta `macos-v<versión>` y se publica como un `.dmg` firmado con un certificado Developer ID (hardened runtime) y notarizado por Apple, con su SHA-256, en las [releases del repositorio del wallet](https://github.com/almena-id/wallet/releases). La wallet lleva la etiqueta `ios-v<versión>` y se sube a App Store Connect, firmada para el App Store, y llega a las personas por TestFlight y el App Store.
 - **Fuera de alcance por ahora:** Android, Windows, Linux y la web. El código no debe impedirlos, pero no compilamos ni probamos para ellos.
 
 ## Stack

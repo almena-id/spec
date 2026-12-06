@@ -50,6 +50,7 @@ The initial platforms are Apple only, on their latest versions.
 
 - **Latest versions only.** The baseline is the current major release of each system. When Apple ships a new major release, we move the baseline up after checking that nothing we depend on breaks.
 - **No Intel Macs.** macOS builds target `aarch64-apple-darwin` only; no universal binaries.
+- **Versions and releases.** Versions are `year.month.sequence` (`2026.12.1`; the sequence starts at 1 every month). The console and the wallet are released apart, each with its own sequence, by workflows run by hand. The console is tagged `macos-v<version>` and published as a `.dmg` signed with a Developer ID certificate (hardened runtime) and notarized by Apple, with its SHA-256, on the [wallet repository's releases](https://github.com/almena-id/wallet/releases). The wallet is tagged `ios-v<version>` and uploaded to App Store Connect, signed for the App Store, and reaches people through TestFlight and the App Store.
 - **Out of scope for now:** Android, Windows, Linux and the web. The code should not block them, but we do not build or test for them.
 
 ## Stack

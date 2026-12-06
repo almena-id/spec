@@ -12,6 +12,7 @@ Qué ocurre cuando una persona se da de baja de Almena, cuando es menor, cuando 
 2. La wallet MUST permitir a la persona **cerrar todas sus relaciones de una vez**. Envía un `close` a cada entidad, con `erase` si la persona pide la supresión de sus datos, y cada entidad registra `relationship.ended` ([protocolos](../protocols/index.md)).
 3. Después la wallet borra la semilla, las credenciales y las **sales** de los recibos. Sin las sales, los registros de la persona en la red quedan anónimos ([la red, 7.4](network.md)).
 4. Lo que cada entidad deba conservar por ley es responsabilidad suya.
+5. **Cerrar sesión en un dispositivo no es irse.** No cierra ninguna relación ni borra nada de lo que guarda la sincronización ([cliente, Cambio de dispositivo, 7](../client/index.md)).
 
 ## 2. Menores
 

@@ -117,6 +117,7 @@ Lista de las pruebas de la suite de conformidad ([conformidad, capa 2](conforman
 | W-25 | Claves de una entidad | La wallet solo acepta una firma de una entidad si su clave estaba, con ese uso, en la configuración que se aplicaba cuando se firmó. | la red, 6.4.2 |
 | W-27 | Mostrador con la conexión de la consola (MAY) | Por el enlace de una consola, la wallet solo llega a gateways y Mediator Nodes, con TLS de extremo a extremo y solo para ese intercambio, y termina el enlace cuando ha entregado el `request`. | protocolos, intercambio |
 | W-28 | Alta sin conexión | Sin conexión, el perfil se crea y se restaura con el kit de recuperación; los 3 mediadores se asignan en la primera conexión, antes de usarlos. | cliente, perfil |
+| W-29 | Cerrar sesión (MAY) | Cerrar sesión sube primero la copia sincronizada y no borra nada si eso falla; después el dispositivo no guarda semilla, claves ni datos, no se ha enviado ningún `close`, y la wallet se restaura desde la sincronización con sus relaciones y credenciales. | cliente, Cambio de dispositivo |
 
 ## 5. Consola de entidad
 

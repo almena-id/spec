@@ -117,6 +117,7 @@ List of the tests of the conformance suite ([conformance, layer 2](conformance.m
 | W-25 | Keys of an entity | The wallet only accepts a signature of an entity if its key was, with that use, in the configuration that applied when it was signed. | network, 6.4.2 |
 | W-27 | Counter with the console's connection (MAY) | Through a console's link, the wallet only reaches gateways and Mediator Nodes, with TLS end to end and only for that exchange, and ends the link once the `request` is delivered. | protocols, exchange |
 | W-28 | Onboarding without a connection | Without a connection, the profile is created and restored from the recovery kit; the 3 mediators are assigned at the first connection, before any use. | client, profile |
+| W-29 | Signing out (MAY) | Signing out uploads the synchronized copy first and deletes nothing if that fails; afterwards the device keeps no seed, keys or data, no `close` was sent, and the wallet is restored from the synchronization with its relationships and credentials. | client, Changing device |
 
 ## 5. Entity console
 

@@ -166,7 +166,27 @@ sequenceDiagram
     end
 ```
 
-Sin conexión a internet no hay intercambio en la v2026-12-beta.
+**En un mostrador, con la conexión de la consola.** Una wallet sin conexión a internet MAY usar la conexión de la consola que tiene delante. La consola solo presta su conexión: el intercambio es el de arriba y la wallet hace todas sus comprobaciones.
+
+1. La wallet muestra un enlace `almena://bridge` en lugar del código de contacto ([registros, 7](../framework/registries.md)): un código de un solo uso que empareja los dos dispositivos y caduca a los pocos minutos. Mostrarlo es el consentimiento de la persona para usar la conexión de esa consola en este intercambio.
+2. El gestor lo escanea desde la consola, que abre con la wallet un **enlace local** que no necesita internet ([registros, 7](../framework/registries.md)). Solo un dispositivo que conoce el código puede abrirlo.
+3. Por el enlace, la wallet abre conexiones con gateways y Mediator Nodes, y la consola las retransmite byte a byte. La wallet MUST usar TLS de extremo a extremo con cada nodo, como haría con su propia conexión: la consola ve a qué nodos llega y cuánto tráfico, no lo que lleva.
+4. Por esas conexiones la wallet crea su código de contacto (paso 1 de arriba) y se lo pasa a la consola por el enlace, que lo usa como si lo hubiera escaneado. A partir de ahí el flujo es el mismo: la wallet comprueba la entidad, la persona la acepta o la rechaza, y la wallet envía su `request`.
+5. La wallet MUST usar el enlace solo para ese intercambio: resolver la entidad y su formulario, el buzón del código de contacto y su relación con esa entidad. MUST NOT recoger otros buzones ni entregar mensajes a otras entidades por él. El enlace termina cuando el `request` se ha entregado, cuando cualquiera de los dos lo cierra o 10 minutos después de abrirse. Lo que llegue después (el resultado, una credencial, el recibo) espera en el buzón de la wallet hasta que tenga su propia conexión.
+6. La consola MUST retransmitir solo a las URL de lectura de su lista de arranque y del directorio de nodos ([la red, 8](../framework/network.md)), con su puerto, MUST NOT guardar nada de lo que retransmite, y cierra el enlace cuando el gestor deja el mostrador.
+
+**Tramas del enlace.** Cada mensaje por el enlace local es una trama: un byte con su tipo, cuatro bytes con el número de su conexión (big-endian; 0 para el propio enlace) y la carga, de 64 KiB como mucho. La wallet numera desde 1 las conexiones que abre.
+
+| Trama | Byte | Sentido | Carga |
+|---|---|---|---|
+| `open` | 1 | wallet → consola | El nodo al que llegar, como `host:port` en UTF-8. |
+| `opened` | 2 | consola → wallet | Vacía: la conexión está abierta. |
+| `data` | 3 | ambos | Bytes de la conexión. |
+| `close` | 4 | ambos | Vacía, o el motivo por el que se rechazó una conexión, en UTF-8. |
+| `contact` | 5 | wallet → consola | El enlace `almena://contact`, en la conexión 0. |
+| `end` | 6 | ambos | Vacía, en la conexión 0: el enlace termina. |
+
+Una trama de un tipo desconocido cierra el enlace. Sin conexión a internet en ninguno de los dos lados no hay intercambio en la v2026-12-beta.
 
 **Después de una verificación.**
 

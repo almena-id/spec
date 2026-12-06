@@ -115,6 +115,8 @@ Lista de las pruebas de la suite de conformidad ([conformidad, capa 2](conforman
 | W-23 | Accesibilidad de las pantallas imprescindibles | Consentimiento, aprobación, permisos e historial funcionan con el lector de pantalla y el tamaño de letra del sistema, en lenguaje llano. | [cliente, accesibilidad](../client/index.md) |
 | W-24 | Alternativas | Se ofrece PIN cuando no se puede usar la biometría, y ningún aviso depende solo del color o del sonido. | cliente, accesibilidad |
 | W-25 | Claves de una entidad | La wallet solo acepta una firma de una entidad si su clave estaba, con ese uso, en la configuración que se aplicaba cuando se firmó. | la red, 6.4.2 |
+| W-27 | Mostrador con la conexión de la consola (MAY) | Por el enlace de una consola, la wallet solo llega a gateways y Mediator Nodes, con TLS de extremo a extremo y solo para ese intercambio, y termina el enlace cuando ha entregado el `request`. | protocolos, intercambio |
+| W-28 | Alta sin conexión | Sin conexión, el perfil se crea y se restaura con el kit de recuperación; los 3 mediadores se asignan en la primera conexión, antes de usarlos. | cliente, perfil |
 
 ## 5. Consola de entidad
 
@@ -127,6 +129,7 @@ Lista de las pruebas de la suite de conformidad ([conformidad, capa 2](conforman
 | C-05 | Cámara | La consola escanea con la cámara el QR que muestra una persona. | cliente |
 | C-06 | Lista de arranque | La consola trae pasarelas de varios operadores. | [la red, 8](network.md) |
 | C-07 | Clave de respaldo | En el alta la consola genera la clave de respaldo y muestra su hoja una sola vez, el evento de inicio solo lleva su hash y no queda nada de ella en el ordenador; una recuperación con la hoja la deja sin ningún poder de firma y da una nueva. | cliente, claves de gestor |
+| C-08 | Conexión prestada (MAY) | En un mostrador, la consola solo retransmite a las URL de lectura de su lista de arranque y del directorio, no guarda nada de lo que retransmite y usa el código de contacto que le pasa la wallet como si lo hubiera escaneado. | protocolos, intercambio |
 
 ## 6. Protocolos (todos los que intercambian mensajes)
 

@@ -216,7 +216,7 @@ sequenceDiagram
 
 **Cada persona y cada entidad recibe en sus propios mediadores**, que se le asignan al darse de alta.
 
-- **Tres al azar.** En el alta (*onboarding*), la wallet para una persona y la consola para una entidad asignan por defecto **3 Mediator Nodes** elegidos **al azar** de entre todos los del directorio de nodos (sección 8). SHOULD estar en redes distintas.
+- **Tres al azar.** En el alta (*onboarding*), la wallet para una persona y la consola para una entidad asignan por defecto **3 Mediator Nodes** elegidos **al azar** de entre todos los del directorio de nodos (sección 8). SHOULD estar en redes distintas. Una wallet creada sin conexión los asigna la primera vez que la tiene ([cliente](../client/index.md)).
 - **Sin cambios a voluntad.** En la v2026-12-beta ni la persona ni la entidad pueden elegir cambiar sus mediadores; uno solo se sustituye de forma automática cuando desaparece (ver "Sustitución automática").
 - **Cómo se declaran los de una entidad.**
   - Van en la **configuración de la entidad** (6.4.2), que aprueban los gestores con M de N. Para cambiar uno se aprueba una versión nueva; **prevalece la versión vigente**.

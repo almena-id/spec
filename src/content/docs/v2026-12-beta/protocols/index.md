@@ -166,7 +166,27 @@ sequenceDiagram
     end
 ```
 
-Without an Internet connection there is no exchange in v2026-12-beta.
+**At a counter, with the console's connection.** A wallet without an Internet connection MAY use the connection of the console in front of it. The console only lends its connection: the exchange is the one above, and the wallet keeps every check.
+
+1. The wallet shows an `almena://bridge` link instead of the contact code ([registries, 7](../framework/registries.md)): a single-use code that pairs the two devices and expires after a few minutes. Showing it is the person's consent to use that console's connection for this exchange.
+2. The manager scans it from the console, which opens a **local link** with the wallet that needs no Internet ([registries, 7](../framework/registries.md)). Only a device that knows the code can open it.
+3. Over the link, the wallet opens connections to gateways and Mediator Nodes, and the console relays them byte by byte. The wallet MUST use TLS end to end with each node, as it would on its own connection: the console sees which nodes it reaches and how much traffic, not what it carries.
+4. Through those connections the wallet makes its contact code (step 1 above) and hands it to the console over the link, which uses it as if it had scanned it. From there the flow is the same: the wallet checks the entity, the person accepts or rejects it, and the wallet sends its `request`.
+5. The wallet MUST use the link only for that exchange: resolving the entity and its form, the contact code's mailbox and its relationship with that entity. It MUST NOT collect other mailboxes or deliver messages to other entities through it. The link ends when the `request` has been delivered, when either side closes it, or 10 minutes after it opened. What arrives later (the result, a credential, the receipt) waits in the wallet's mailbox until it has its own connection.
+6. The console MUST relay only to the read URLs of its bootstrap list and of the node directory ([network, 8](../framework/network.md)), with their port, MUST NOT keep anything of what it relays, and closes the link when the manager leaves the counter.
+
+**Link frames.** Each message over the local link is one frame: one byte with its kind, four bytes with the number of its connection (big-endian; 0 for the link itself) and the payload, at most 64 KiB. The wallet numbers the connections it opens from 1.
+
+| Frame | Byte | Direction | Payload |
+|---|---|---|---|
+| `open` | 1 | wallet → console | The node to reach, as `host:port` in UTF-8. |
+| `opened` | 2 | console → wallet | Empty: the connection is open. |
+| `data` | 3 | both | Bytes of the connection. |
+| `close` | 4 | both | Empty, or the reason a connection was refused, in UTF-8. |
+| `contact` | 5 | wallet → console | The `almena://contact` link, on connection 0. |
+| `end` | 6 | both | Empty, on connection 0: the link ends. |
+
+A frame of an unknown kind closes the link. Without an Internet connection on either side there is no exchange in v2026-12-beta.
 
 **After a verification.**
 

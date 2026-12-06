@@ -115,6 +115,8 @@ List of the tests of the conformance suite ([conformance, layer 2](conformance.m
 | W-23 | Accessibility of essential screens | Consent, approval, permissions and history work with the screen reader and the system font size, in plain language. | [client, accessibility](../client/index.md) |
 | W-24 | Alternatives | A PIN is offered when biometrics cannot be used, and no warning depends only on colour or sound. | client, accessibility |
 | W-25 | Keys of an entity | The wallet only accepts a signature of an entity if its key was, with that use, in the configuration that applied when it was signed. | network, 6.4.2 |
+| W-27 | Counter with the console's connection (MAY) | Through a console's link, the wallet only reaches gateways and Mediator Nodes, with TLS end to end and only for that exchange, and ends the link once the `request` is delivered. | protocols, exchange |
+| W-28 | Onboarding without a connection | Without a connection, the profile is created and restored from the recovery kit; the 3 mediators are assigned at the first connection, before any use. | client, profile |
 
 ## 5. Entity console
 
@@ -127,6 +129,7 @@ List of the tests of the conformance suite ([conformance, layer 2](conformance.m
 | C-05 | Camera | The console scans with the camera the QR code that a person shows. | client |
 | C-06 | Bootstrap list | The console ships with gateways from several operators. | [network, 8](network.md) |
 | C-07 | Backup key | At sign-up the console generates the backup key and shows its sheet once, the inception event only carries its hash, and nothing of it is left on the computer; a recovery with the sheet leaves it without any signing power and gives a new one. | client, manager keys |
+| C-08 | Lent connection (MAY) | At a counter, the console relays only to the read URLs of its bootstrap list and of the directory, keeps nothing of what it relays, and uses the contact code the wallet hands it as if scanned. | protocols, exchange |
 
 ## 6. Protocols (everyone who exchanges messages)
 

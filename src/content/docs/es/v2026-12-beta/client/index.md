@@ -53,7 +53,7 @@ flowchart TB
 ### Perfil
 
 1. **Una persona por wallet.** Una wallet tiene **un solo perfil**, el de la persona que la usa. No tiene perfiles de entidad: las entidades se gestionan desde la consola.
-2. **Mediadores.** Al crear el perfil, la wallet le asigna **3 mediadores al azar** del directorio de nodos, reunido de al menos dos gateways ([la red, 8](../framework/network.md)), sin preguntar nada a la persona. En la v2026-12-beta no se cambian a voluntad; uno solo se sustituye de forma automática si desaparece ([la red, 6.1](../framework/network.md)).
+2. **Mediadores.** Al crear el perfil, la wallet le asigna **3 mediadores al azar** del directorio de nodos, reunido de al menos dos gateways ([la red, 8](../framework/network.md)), sin preguntar nada a la persona. Crear el perfil y restaurarlo con el kit de recuperación MUST NOT necesitar conexión: sin ella, la wallet los asigna la primera vez que la tiene y, en todo caso, antes de usarlos (un código de mostrador, una relación, el registro de push), también a través de la conexión de una consola en un mostrador ([protocolos](../protocols/index.md)). En la v2026-12-beta no se cambian a voluntad; uno solo se sustituye de forma automática si desaparece ([la red, 6.1](../framework/network.md)).
 3. **Papel de gestor.** Si la persona gestiona entidades, su wallet guarda además, para cada una, la **credencial de gestor** y las **claves de gestor** (sección "Claves de gestor"), y le muestra las **aprobaciones** que la entidad le pide (sección "Aprobaciones").
 
 ### Capacidades de la plataforma
@@ -169,7 +169,7 @@ Lo que una wallet MUST hacer en los [protocolos](../protocols/index.md), resumid
 1. **Consentimiento informado.** Mostrar a la persona exactamente qué datos suyos va a compartir, y para qué, antes de que apruebe o rechace cualquier formulario.
 2. **Una relación por entidad.** Usar siempre el mismo did:peer:4 con cada entidad, derivado de la semilla y del did:keri de la entidad.
 3. **Solicitudes pendientes.** Mostrar el estado de cada solicitud, permitir cancelarla y avisar si no llega el acuse en 24 horas.
-4. **QR de mostrador.** Mostrar un QR con un código de contacto de un solo uso y caducidad corta, y comprobar la entidad que responde antes de aceptarla.
+4. **QR de mostrador.** Mostrar un QR con un código de contacto de un solo uso y caducidad corta, y comprobar la entidad que responde antes de aceptarla. Sin conexión, MAY usar la de la consola ([protocolos](../protocols/index.md)).
 5. **Permisos activos.** Mostrar los tokens autorizados (comercio y banco) y permitir revocarlos.
 6. **Historial y recibos.** Guardar los recibos, publicarlos si a las 24 horas no están en la red, y mostrar un historial en lenguaje sencillo.
 7. **Papel de gestor.** Iniciar sesión en la consola, mostrar y firmar las aprobaciones, y mostrar a la persona sus sesiones de consola activas para que pueda cerrar cualquiera ([protocolos](../protocols/index.md)).
@@ -317,6 +317,7 @@ sequenceDiagram
 
 1. **Cámara.** Una consola MUST poder escanear con la cámara del ordenador el QR que una persona muestra en un mostrador ([protocolos](../protocols/index.md)).
 2. **Sin uso personal.** La consola no abre invitaciones ni formularios personales: eso es para las wallets.
+3. **Conexión prestada.** Una consola MAY prestar su conexión a una wallet que no la tiene en el mostrador, con las reglas de los [protocolos](../protocols/index.md).
 
 ## Accesibilidad
 

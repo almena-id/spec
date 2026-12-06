@@ -216,7 +216,7 @@ sequenceDiagram
 
 **Each person and each entity receives at its own mediators**, which are assigned to it at sign-up.
 
-- **Three at random.** At sign-up (*onboarding*), the wallet for a person and the console for an entity assign by default **3 Mediator Nodes** chosen **at random** from all those in the node directory (section 8). They SHOULD be in different networks.
+- **Three at random.** At sign-up (*onboarding*), the wallet for a person and the console for an entity assign by default **3 Mediator Nodes** chosen **at random** from all those in the node directory (section 8). They SHOULD be in different networks. A wallet created without a connection assigns them the first time it has one ([client](../client/index.md)).
 - **No changes by choice.** In v2026-12-beta neither the person nor the entity can choose to change their mediators; one is only replaced automatically when it disappears (see "Automatic replacement").
 - **How an entity's mediators are declared.**
   - They go in the **entity configuration** (6.4.2), which the managers approve with M of N. To change one, a new version is approved; **the current version prevails**.

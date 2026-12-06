@@ -53,7 +53,7 @@ flowchart TB
 ### Profile
 
 1. **One person per wallet.** A wallet has **a single profile**, that of the person who uses it. It has no entity profiles: entities are managed from the console.
-2. **Mediators.** When creating the profile, the wallet assigns it **3 mediators at random** from the node directory, gathered from at least two gateways ([network, 8](../framework/network.md)), without asking the person anything. In v2026-12-beta they are not changed by choice; one is only replaced automatically if it disappears ([network, 6.1](../framework/network.md)).
+2. **Mediators.** When creating the profile, the wallet assigns it **3 mediators at random** from the node directory, gathered from at least two gateways ([network, 8](../framework/network.md)), without asking the person anything. Creating the profile and restoring it from the recovery kit MUST NOT need a connection: without one, the wallet assigns them the first time it has one, and in any case before it uses them (a counter code, a relationship, the push registration), also through a console's connection at a counter ([protocols](../protocols/index.md)). In v2026-12-beta they are not changed by choice; one is only replaced automatically if it disappears ([network, 6.1](../framework/network.md)).
 3. **Manager role.** If the person manages entities, their wallet also keeps, for each one, the **manager credential** and the **manager keys** (section "Manager keys"), and shows the **approvals** the entity asks of them (section "Approvals").
 
 ### Platform capabilities
@@ -169,7 +169,7 @@ What a wallet MUST do in the [protocols](../protocols/index.md), summarized:
 1. **Informed consent.** Show the person exactly which of their data will be shared, and why, before they approve or reject any form.
 2. **One relationship per entity.** Always use the same did:peer:4 with each entity, derived from the seed and the entity's did:keri.
 3. **Pending requests.** Show the status of each request, allow cancelling it and warn if the acknowledgement does not arrive within 24 hours.
-4. **Counter QR code.** Show a QR code with a single-use contact code with a short expiry, and check the entity that responds before accepting it.
+4. **Counter QR code.** Show a QR code with a single-use contact code with a short expiry, and check the entity that responds before accepting it. Without a connection, it MAY use the console's ([protocols](../protocols/index.md)).
 5. **Active permissions.** Show the authorized tokens (merchant and bank) and allow revoking them.
 6. **History and receipts.** Store receipts, publish them if they are not on the network after 24 hours, and show a history in plain language.
 7. **Manager role.** Sign in to the console, show and sign approvals, and show the person their active console sessions so they can end any of them ([protocols](../protocols/index.md)).
@@ -317,6 +317,7 @@ sequenceDiagram
 
 1. **Camera.** A console MUST be able to scan with the computer's camera the QR code that a person shows at a counter ([protocols](../protocols/index.md)).
 2. **No personal use.** The console does not open personal invitations or forms: those are for wallets.
+3. **Lent connection.** A console MAY lend its connection to a wallet without one at the counter, under the rules of the [protocols](../protocols/index.md).
 
 ## Accessibility
 

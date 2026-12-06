@@ -71,6 +71,7 @@ The identity lives in the data directory, by default `~/Library/Application Supp
 - **Latest version only.** The baseline is the current major release of macOS. When Apple ships a new major release, we move the baseline up after checking that nothing we depend on breaks.
 - **No Intel Macs**, no universal binaries.
 - **Out of scope for now:** Linux, Windows and containers. The code stays portable (macOS-only APIs only in isolated modules), because Linux servers are a likely next target, but we do not build or test for them yet.
+- **Versions and releases.** Versions are `year.month.sequence` (`2026.12.1`; the sequence starts at 1 every month), tagged `v<version>`. Each release publishes the binary for `aarch64-apple-darwin`, signed with a Developer ID certificate (hardened runtime) and notarized by Apple, with its SHA-256, on the [node repository's releases](https://github.com/almena-id/node/releases), built by a workflow run by hand.
 - **Form.** A single Rust binary, `almena`, with a CLI (clap) and a TUI (ratatui) to operate it. It runs in the background as a **launchd** user agent.
 
 ## Implementation decisions

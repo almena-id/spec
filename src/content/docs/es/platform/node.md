@@ -71,6 +71,7 @@ La identidad vive en el directorio de datos, por defecto `~/Library/Application 
 - **Solo la última versión.** La base es la versión mayor actual de macOS. Cuando Apple publica una nueva versión mayor, subimos la base tras comprobar que no se rompe nada de lo que usamos.
 - **Sin Macs Intel** ni binarios universales.
 - **Fuera de alcance por ahora:** Linux, Windows y contenedores. El código se mantiene portable (las API exclusivas de macOS solo en módulos aislados), porque los servidores Linux son un probable siguiente objetivo, pero todavía no compilamos ni probamos para ellos.
+- **Versiones y publicaciones.** Las versiones son `año.mes.secuencial` (`2026.12.1`; la secuencia empieza en 1 cada mes), con la etiqueta `v<versión>`. Cada publicación ofrece el binario para `aarch64-apple-darwin`, firmado con un certificado Developer ID (hardened runtime) y notarizado por Apple, con su SHA-256, en las [releases del repositorio del node](https://github.com/almena-id/node/releases), generado por un workflow que se lanza a mano.
 - **Forma.** Un único binario de Rust, `almena`, con una CLI (clap) y una TUI (ratatui) para operarlo. Se ejecuta en segundo plano como agente de usuario de **launchd**.
 
 ## Decisiones de implementación
